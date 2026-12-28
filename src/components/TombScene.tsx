@@ -87,6 +87,14 @@ export default function TombScene({ mode, quality, resScale, reduceMotion, progr
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
+
+    // Mobile browsers and entry-level GPUs can expose WebGL but fail during
+    // renderer setup. Keep the game UI available with the CSS backdrop there.
+    if (window.matchMedia('(pointer: coarse)').matches || !window.WebGLRenderingContext) {
+      setFailed(true);
+      return;
+    }
+
     let renderer: THREE.WebGLRenderer;
     try {
       renderer = new THREE.WebGLRenderer({ antialias: quality !== 'low', powerPreference: 'high-performance' });

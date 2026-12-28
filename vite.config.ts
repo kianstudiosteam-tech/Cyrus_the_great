@@ -10,6 +10,8 @@ const __dirname = path.dirname(__filename);
 
 // https://vite.dev/config/
 export default defineConfig({
+  // GitHub Pages project-site base path
+  base: "/Cyrus_the_great/",
   plugins: [react(), tailwindcss(), viteSingleFile()],
   resolve: {
     alias: {

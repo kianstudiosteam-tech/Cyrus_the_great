@@ -48,6 +48,10 @@ var province_list: VBoxContainer
 var campaign_button: Button
 var player_buildings_root: Node3D
 var built_structures: Array[Dictionary] = []
+var battle_units: Array[CyrusRTSUnit] = []
+var battle_active := false
+var battle_defeated := 0
+const KINGDOM_BATTLE_TOTAL := 6
 
 func _ready() -> void:
 	var saved := ConfigFile.new()
@@ -767,6 +771,35 @@ func get_player_units() -> Array[CyrusRTSUnit]:
 func get_enemy_units() -> Array[CyrusRTSUnit]:
 	return enemy_units
 
+func _start_kingdom_battle() -> void:
+	battle_active = true
+	battle_defeated = 0
+	_spawn_kingdom_battle_units(KINGDOM_BATTLE_TOTAL)
+	_save_game(false)
+	_update_hud()
+
+func _spawn_kingdom_battle_units(amount: int) -> void:
+	for i in range(amount):
+		var enemy := UnitScript.new() as CyrusRTSUnit
+		enemy.is_player = false
+		enemy.unit_role = "guard" if i % 3 == 0 else ("archer" if i % 3 == 1 else "infantry")
+		add_child(enemy)
+		enemy.position = Vector3(88.0 + float(i % 3) * 3.0, 0, -4.0 + float(i / 3) * 5.0)
+		enemy.defeated.connect(_on_kingdom_battle_unit_defeated)
+		battle_units.append(enemy)
+		enemy_units.append(enemy)
+
+func _on_kingdom_battle_unit_defeated(_unit: CyrusRTSUnit) -> void:
+	if not battle_active:
+		return
+	battle_defeated = mini(KINGDOM_BATTLE_TOTAL, battle_defeated + 1)
+	if battle_defeated >= KINGDOM_BATTLE_TOTAL:
+		battle_active = false
+		mission_step = 4
+		message_label.text = "گذرگاه شمالی امن شد؛ نیروهای شهر پیروزی را جشن می‌گیرند."
+	_save_game(false)
+	_update_hud()
+
 func _spawn_unit(worker: bool, at: Vector3, hero: bool = false, role: String = "infantry") -> void:
 	var unit := UnitScript.new() as CyrusRTSUnit
 	unit.is_player = true
@@ -813,7 +846,8 @@ func _mission_text() -> String:
 			0: return "فصل چهارم: با سه نمایندهٔ شهر گفت‌وگو کن (%d/3)" % talked_to.size()
 			1: return "فصل چهارم: ۱۴۰ واحد سنگ برای ساخت دیوان فراهم کن (%d/140)" % stone_gathered
 			2: return "فصل چهارم: تالار دیوان شاهی را بنا کن (%d/1)" % royal_halls_built
-			_: return "فصل چهارم: مرکز فرمانروایی سامان یافته؛ راه توسعهٔ قلمرو باز است."
+			3: return "نبرد گذرگاه شمالی: نیروی مهاجم را عقب بران (%d/%d)" % [battle_defeated, KINGDOM_BATTLE_TOTAL]
+			_: return "فصل چهارم: گذرگاه شمالی امن شد؛ شهر و قلمرو در آرامش‌اند."
 	if campaign_chapter == 2:
 		match mission_step:
 			0: return "فصل سوم: با دو نفر از مردم دژ و آبادی گفت‌وگو کن (%d/2)" % talked_to.size()
@@ -955,6 +989,9 @@ func _process(delta: float) -> void:
 	for i in range(enemy_units.size() - 1, -1, -1):
 		if not is_instance_valid(enemy_units[i]):
 			enemy_units.remove_at(i)
+	for i in range(battle_units.size() - 1, -1, -1):
+		if not is_instance_valid(battle_units[i]):
+			battle_units.remove_at(i)
 	for i in range(selected_units.size() - 1, -1, -1):
 		if not is_instance_valid(selected_units[i]):
 			selected_units.remove_at(i)
@@ -1160,7 +1197,8 @@ func _place_building(point: Vector3) -> void:
 		_add_player_structure("royal_hall", point)
 		if mission_step == 2:
 			mission_step = 3
-			message_label.text = "مأموریت فصل چهارم کامل شد؛ دیوان شاهی برپا شد."
+			message_label.text = "دیوان شاهی برپا شد؛ دیده‌بانان از نزدیک شدن نیرویی به گذرگاه شمالی خبر می‌دهند!"
+			_start_kingdom_battle()
 	build_mode = ""
 	message_label.text = "ساختمان ساخته شد."
 	_save_game()
@@ -1252,6 +1290,8 @@ func _save_game(show_message: bool = true) -> void:
 	save.set_value("city", "royal_halls_built", royal_halls_built)
 	save.set_value("city", "population", population)
 	save.set_value("city", "built_structures", built_structures)
+	save.set_value("battle", "active", battle_active)
+	save.set_value("battle", "defeated", battle_defeated)
 	save.set_value("empire", "provinces", provinces)
 	var positions: Array[Vector3] = []
 	for unit in units:
@@ -1283,6 +1323,14 @@ func _load_game() -> void:
 	population = int(save.get_value("city", "population", population))
 	built_structures = save.get_value("city", "built_structures", [])
 	_restore_player_structures()
+	battle_active = bool(save.get_value("battle", "active", false))
+	battle_defeated = int(save.get_value("battle", "defeated", 0))
+	for battle_unit in battle_units:
+		if is_instance_valid(battle_unit):
+			battle_unit.queue_free()
+	battle_units.clear()
+	if battle_active:
+		_spawn_kingdom_battle_units(KINGDOM_BATTLE_TOTAL - battle_defeated)
 	provinces = save.get_value("empire", "provinces", provinces)
 	_refresh_province_panel()
 	var positions: Array = save.get_value("army", "player_positions", [])

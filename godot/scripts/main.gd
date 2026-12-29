@@ -562,14 +562,13 @@ func _command_selected(screen: Vector2, requested_mode: String = "") -> void:
 		return
 	for i in range(selected_units.size()):
 		var offset := Vector3.ZERO
+		var center := float(selected_units.size() - 1) * 0.5
 		match formation_mode:
 			"column":
 				offset = Vector3(0, 0, float(i) * 1.6)
 			"wedge":
-				var center := float(selected_units.size() - 1) * 0.5
 				offset = Vector3((float(i) - center) * 1.5, 0, abs(float(i) - center) * 1.0)
 			_:
-				var center := float(selected_units.size() - 1) * 0.5
 				offset = Vector3((float(i) - center) * 1.7, 0, 0)
 		selected_units[i].command_move(point + offset)
 	_update_hud()

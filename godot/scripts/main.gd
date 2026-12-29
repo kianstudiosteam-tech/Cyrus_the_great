@@ -815,6 +815,7 @@ func _process(delta: float) -> void:
 			if food >= 20 and population < 500:
 				food -= 20
 				population += 1
+			_save_game(false)
 			_update_hud()
 	for i in range(units.size() - 1, -1, -1):
 		if not is_instance_valid(units[i]):

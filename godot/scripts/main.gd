@@ -37,6 +37,13 @@ var granaries_built := 0
 var royal_halls_built := 0
 var population := 120
 var economy_clock := 0.0
+var provinces: Array = [
+	{"name": "ماد", "stability": 72, "prosperity": 58},
+	{"name": "لیدیه", "stability": 65, "prosperity": 61},
+	{"name": "بابل", "stability": 78, "prosperity": 75}
+]
+var province_panel: PanelContainer
+var province_list: VBoxContainer
 var campaign_button: Button
 
 func _ready() -> void:
@@ -618,6 +625,63 @@ func _build_hud() -> void:
 	zoom_out.custom_minimum_size = Vector2(52, 48)
 	zoom_out.pressed.connect(func(): zoom = min(66.0, zoom + 3.0); camera.size = zoom)
 	pan_pad.add_child(zoom_out)
+	province_panel = PanelContainer.new()
+	province_panel.position = Vector2(430, 150)
+	province_panel.custom_minimum_size = Vector2(500, 350)
+	province_panel.visible = false
+	root.add_child(province_panel)
+	var province_box := VBoxContainer.new()
+	province_panel.add_child(province_box)
+	var province_title := Label.new()
+	province_title.text = "شورای قلمروها | پشتیبانی و ثبات"
+	province_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	province_title.add_theme_font_size_override("font_size", 22)
+	province_box.add_child(province_title)
+	province_list = VBoxContainer.new()
+	province_box.add_child(province_list)
+	var close_provinces := Button.new()
+	close_provinces.text = "بستن شورا"
+	close_provinces.pressed.connect(func(): province_panel.visible = false)
+	province_box.add_child(close_provinces)
+	_refresh_province_panel()
+
+func _refresh_province_panel() -> void:
+	if province_list == null:
+		return
+	for child in province_list.get_children():
+		child.queue_free()
+	for i in range(provinces.size()):
+		var province: Dictionary = provinces[i]
+		var row := HBoxContainer.new()
+		var info := Label.new()
+		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		info.text = "%s | ثبات: %d | رونق: %d" % [province.get("name", "قلمرو"), int(province.get("stability", 0)), int(province.get("prosperity", 0))]
+		row.add_child(info)
+		var support := Button.new()
+		support.text = "پشتیبانی (۳۰ آذوقه)"
+		var province_index := i
+		support.pressed.connect(func(): _support_province(province_index))
+		row.add_child(support)
+		province_list.add_child(row)
+
+func _support_province(index: int) -> void:
+	if campaign_chapter < 3 or index < 0 or index >= provinces.size():
+		return
+	var province: Dictionary = provinces[index]
+	if int(province.get("stability", 0)) >= 100:
+		message_label.text = "این قلمرو در وضعیت باثباتی قرار دارد."
+		return
+	if food < 30:
+		message_label.text = "برای پشتیبانی از این قلمرو به ۳۰ آذوقه نیاز داری."
+		return
+	food -= 30
+	province["stability"] = mini(100, int(province.get("stability", 0)) + 10)
+	province["prosperity"] = mini(100, int(province.get("prosperity", 0)) + 5)
+	provinces[index] = province
+	message_label.text = "با پشتیبانی از %s، ثبات و رونق آن بهتر شد." % province.get("name", "قلمرو")
+	_save_game(false)
+	_refresh_province_panel()
+	_update_hud()
 
 func _add_pan_button(parent: GridContainer, caption: String, direction: Vector2) -> void:
 	var button := Button.new()
@@ -778,6 +842,12 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_N:
 				build_mode = "royal_hall"
 				message_label.text = "محل ساخت تالار دیوان شاهی را انتخاب کن. هزینه: 140 چوب و 140 سنگ"
+			KEY_O:
+				if campaign_chapter >= 3:
+					province_panel.visible = not province_panel.visible
+					_refresh_province_panel()
+				else:
+					message_label.text = "شورای قلمروها در فصل پادشاهی فعال می‌شود."
 			KEY_T:
 				_train_unit("infantry")
 			KEY_Y:
@@ -1107,6 +1177,7 @@ func _save_game(show_message: bool = true) -> void:
 	save.set_value("city", "granaries_built", granaries_built)
 	save.set_value("city", "royal_halls_built", royal_halls_built)
 	save.set_value("city", "population", population)
+	save.set_value("empire", "provinces", provinces)
 	var positions: Array[Vector3] = []
 	for unit in units:
 		if is_instance_valid(unit):
@@ -1135,6 +1206,8 @@ func _load_game() -> void:
 	granaries_built = int(save.get_value("city", "granaries_built", granaries_built))
 	royal_halls_built = int(save.get_value("city", "royal_halls_built", royal_halls_built))
 	population = int(save.get_value("city", "population", population))
+	provinces = save.get_value("empire", "provinces", provinces)
+	_refresh_province_panel()
 	var positions: Array = save.get_value("army", "player_positions", [])
 	for i in range(mini(positions.size(), units.size())):
 		if positions[i] is Vector3:

@@ -369,12 +369,13 @@ export default function WorldCanvas(props: Props) {
         }
       }
       const len = Math.hypot(ix, iz);
-      const moving = len > 0.01;
+      const inputStrength = Math.min(1, len);
+      const moving = len > 0.12;
       const sprint = keys.has(settings.keys.sprint) || P.current.dpad.current.sprint;
       const speed = sprint ? 5.3 : 3.35;
       if (moving) {
-        const nx = THREE.MathUtils.clamp(player.position.x + ix / len * speed * dt, -11.55, 11.55);
-        const nz = THREE.MathUtils.clamp(player.position.z + iz / len * speed * dt, -7.05, 7.05);
+        const nx = THREE.MathUtils.clamp(player.position.x + ix / len * speed * dt * inputStrength, -11.55, 11.55);
+        const nz = THREE.MathUtils.clamp(player.position.z + iz / len * speed * dt * inputStrength, -7.05, 7.05);
         const blocked = obstacles.some(o => Math.hypot(nx - o.x, nz - o.z) < o.r + 0.28);
         if (!blocked) player.position.set(nx, 0, nz);
         else {

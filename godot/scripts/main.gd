@@ -1200,7 +1200,10 @@ func _place_building(point: Vector3) -> void:
 			message_label.text = "دیوان شاهی برپا شد؛ دیده‌بانان از نزدیک شدن نیرویی به گذرگاه شمالی خبر می‌دهند!"
 			_start_kingdom_battle()
 	build_mode = ""
-	message_label.text = "ساختمان ساخته شد."
+	if campaign_chapter == 3 and mission_step == 3 and battle_active:
+		message_label.text = "دیوان ساخته شد؛ نبرد گذرگاه شمالی آغاز شده است!"
+	else:
+		message_label.text = "ساختمان ساخته شد."
 	_save_game()
 	_update_hud()
 

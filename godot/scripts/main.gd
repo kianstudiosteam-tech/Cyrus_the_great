@@ -21,6 +21,8 @@ var stone := 120
 var food := 150
 var build_mode := ""
 var touch_command_mode := ""
+var formation_mode := "line"
+var control_groups: Dictionary = {}
 var mission_step := 0
 var wood_gathered := 0
 var houses_built := 0
@@ -420,6 +422,23 @@ func _unhandled_input(event: InputEvent) -> void:
 				_save_game()
 			KEY_F9:
 				_load_game()
+			KEY_1:
+				_handle_control_group(1)
+			KEY_2:
+				_handle_control_group(2)
+			KEY_3:
+				_handle_control_group(3)
+			KEY_4:
+				_handle_control_group(4)
+			KEY_F1:
+				formation_mode = "line"
+				message_label.text = "آرایش خطی انتخاب شد."
+			KEY_F2:
+				formation_mode = "column"
+				message_label.text = "آرایش ستونی انتخاب شد."
+			KEY_F3:
+				formation_mode = "wedge"
+				message_label.text = "آرایش گُوِه‌ای انتخاب شد."
 	_update_hud()
 
 func _process(delta: float) -> void:
@@ -542,7 +561,16 @@ func _command_selected(screen: Vector2, requested_mode: String = "") -> void:
 		message_label.text = "کارگران انتخاب‌شده برای گردآوری %s اعزام شدند." % _resource_name(closest.resource_type)
 		return
 	for i in range(selected_units.size()):
-		var offset := Vector3(float(i % 3) * 1.6, 0, float(i / 3) * 1.6)
+		var offset := Vector3.ZERO
+		match formation_mode:
+			"column":
+				offset = Vector3(0, 0, float(i) * 1.6)
+			"wedge":
+				var center := float(selected_units.size() - 1) * 0.5
+				offset = Vector3((float(i) - center) * 1.5, 0, abs(float(i) - center) * 1.0)
+			_:
+				var center := float(selected_units.size() - 1) * 0.5
+				offset = Vector3((float(i) - center) * 1.7, 0, 0)
 		selected_units[i].command_move(point + offset)
 	_update_hud()
 
@@ -643,4 +671,22 @@ func _load_game() -> void:
 	for i in range(mini(positions.size(), units.size())):
 		if positions[i] is Vector3:
 			units[i].global_position = positions[i]
+	_update_hud()
+
+func _handle_control_group(number: int) -> void:
+	if Input.is_key_pressed(KEY_CTRL):
+		var saved: Array[CyrusRTSUnit] = []
+		for unit in selected_units:
+			if is_instance_valid(unit):
+				saved.append(unit)
+		control_groups[number] = saved
+		message_label.text = "گروه فرماندهی %d ذخیره شد." % number
+		return
+	_clear_selection()
+	var saved_group: Array = control_groups.get(number, [])
+	for unit in saved_group:
+		if is_instance_valid(unit):
+			selected_units.append(unit)
+			unit.set_selected(true)
+	message_label.text = "گروه فرماندهی %d انتخاب شد." % number
 	_update_hud()

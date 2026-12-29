@@ -250,10 +250,6 @@ func _mission_text() -> String:
 		2: return "مأموریت: یک خانهٔ تازه بساز (%d/1)" % houses_built
 		_: return "فصل نخست: اعتماد مردم روستا را به دست آوردی؛ ادامهٔ داستان در راه است."
 
-		"stone": stone += amount
-		"food": food += amount
-	_update_hud()
-
 func _update_hud() -> void:
 	if hud_label == null:
 		return

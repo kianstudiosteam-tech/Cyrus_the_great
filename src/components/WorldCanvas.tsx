@@ -276,7 +276,7 @@ export default function WorldCanvas(props: Props) {
       pin.position.y = 2.0; marker.add(pin); scene.add(marker); questMarkers.set(p.id, marker);
       if (p.type === 'npc') {
         const npc = makePerson(false, ['#8b4b37', '#42617b', '#6b7545', '#826a45'][hash(p.id) % 4]);
-        npc.position.set(x, 0, z); scene.add(npc); npcGroups.set(p.id, npc);
+        npc.position.set(x, 0, z); npc.userData.homeX = x; npc.userData.homeZ = z; npc.userData.phase = (hash(p.id) % 628) / 100; scene.add(npc); npcGroups.set(p.id, npc);
       }
       if (p.type === 'item') {
         const item = new THREE.Group(); item.position.set(x, 0.55, z);
@@ -400,10 +400,18 @@ export default function WorldCanvas(props: Props) {
       });
       if (best !== near) { near = best; P.current.onNear(near); }
       npcGroups.forEach((g, id) => {
-        g.position.y = Math.sin(now * 0.0015 + hash(id)) * 0.025;
-        g.rotation.y = Math.sin(now * 0.0007 + hash(id)) * 0.12;
+        const phase = g.userData.phase as number;
+        const homeX = g.userData.homeX as number;
+        const homeZ = g.userData.homeZ as number;
+        const wander = now * 0.00022 + phase;
+        const nextX = homeX + Math.sin(wander) * 0.24;
+        const nextZ = homeZ + Math.cos(wander * 0.73) * 0.18;
+        g.position.x += (nextX - g.position.x) * Math.min(1, dt * 1.8);
+        g.position.z += (nextZ - g.position.z) * Math.min(1, dt * 1.8);
+        g.position.y = Math.sin(now * 0.0015 + phase) * 0.025;
+        g.rotation.y = Math.atan2(Math.cos(wander) * 0.24, -Math.sin(wander * 0.73) * 0.13);
         const parts = g.userData.limbs as { armL: THREE.Group; armR: THREE.Group };
-        parts.armL.rotation.x = Math.sin(now * 0.001 + hash(id)) * 0.045;
+        parts.armL.rotation.x = Math.sin(now * 0.001 + phase) * 0.045;
         parts.armR.rotation.x = -parts.armL.rotation.x;
       });
       questMarkers.forEach((g, id) => {

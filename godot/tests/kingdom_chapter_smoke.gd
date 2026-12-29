@@ -33,6 +33,8 @@ func _run_smoke_test() -> void:
 	var first_battle_enemy = world.get("battle_units")[0]
 	first_battle_enemy.apply_damage(10000.0)
 	assert(world.get("battle_defeated") == 1, "Defeating an enemy should advance the battle objective")
+	world.call("_load_game")
+	assert(world.get("battle_units").size() == 5, "Loading mid-battle should restore only the remaining enemies")
 	for battle_enemy in world.get("battle_units"):
 		if is_instance_valid(battle_enemy):
 			battle_enemy.apply_damage(10000.0)

@@ -423,6 +423,15 @@ func _unhandled_input(event: InputEvent) -> void:
 	_update_hud()
 
 func _process(delta: float) -> void:
+	for i in range(units.size() - 1, -1, -1):
+		if not is_instance_valid(units[i]):
+			units.remove_at(i)
+	for i in range(enemy_units.size() - 1, -1, -1):
+		if not is_instance_valid(enemy_units[i]):
+			enemy_units.remove_at(i)
+	for i in range(selected_units.size() - 1, -1, -1):
+		if not is_instance_valid(selected_units[i]):
+			selected_units.remove_at(i)
 	var move := Vector3.ZERO
 	if Input.is_key_pressed(KEY_W): move.z -= 1
 	if Input.is_key_pressed(KEY_S): move.z += 1

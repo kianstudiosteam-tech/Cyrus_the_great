@@ -46,12 +46,17 @@ var provinces: Array = [
 var province_panel: PanelContainer
 var province_list: VBoxContainer
 var campaign_button: Button
+var player_buildings_root: Node3D
+var built_structures: Array[Dictionary] = []
 
 func _ready() -> void:
 	var saved := ConfigFile.new()
 	if saved.load("user://cyrus_save.cfg") == OK:
 		campaign_chapter = int(saved.get_value("campaign", "chapter", 0))
 	_build_world()
+	player_buildings_root = Node3D.new()
+	player_buildings_root.name = "PlayerBuiltStructures"
+	add_child(player_buildings_root)
 	_build_camera()
 	_build_hud()
 	_spawn_initial_units()
@@ -249,7 +254,8 @@ func _add_tree_decoration(at: Vector3) -> void:
 	crown.material_override = leaves
 	add_child(crown)
 
-func _add_building(at: Vector3, size: Vector3, tint: Color, title: String = "ساختمان") -> void:
+func _add_building(at: Vector3, size: Vector3, tint: Color, title: String = "ساختمان", target_parent: Node = null) -> void:
+	var destination_parent: Node = self if target_parent == null else target_parent
 	var house := MeshInstance3D.new()
 	var mesh := BoxMesh.new()
 	mesh.size = size
@@ -259,7 +265,7 @@ func _add_building(at: Vector3, size: Vector3, tint: Color, title: String = "س�
 	material.albedo_color = tint
 	material.roughness = 0.9
 	house.material_override = material
-	add_child(house)
+	destination_parent.add_child(house)
 	var roof := MeshInstance3D.new()
 	var roof_mesh := PrismMesh.new()
 	roof_mesh.size = Vector3(size.x * 1.18, size.y * 0.42, size.z * 1.18)
@@ -268,13 +274,52 @@ func _add_building(at: Vector3, size: Vector3, tint: Color, title: String = "س�
 	var roof_mat := StandardMaterial3D.new()
 	roof_mat.albedo_color = Color(0.32, 0.19, 0.13)
 	roof.material_override = roof_mat
-	add_child(roof)
+	destination_parent.add_child(roof)
 	var sign := Label3D.new()
 	sign.text = title
 	sign.position = at + Vector3(0, size.y + 2.1, 0)
 	sign.font_size = 30
 	sign.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	add_child(sign)
+	destination_parent.add_child(sign)
+
+func _add_player_structure(kind: String, at: Vector3, record: bool = true) -> void:
+	var size := Vector3(4.8, 2.8, 4.8)
+	var tint := Color(0.66, 0.51, 0.32)
+	var title := "خانه"
+	match kind:
+		"barracks":
+			size = Vector3(7.0, 3.6, 6.0)
+			tint = Color(0.48, 0.35, 0.25)
+			title = "سربازخانه"
+		"watchpost":
+			size = Vector3(5.0, 6.5, 5.0)
+			tint = Color(0.58, 0.45, 0.29)
+			title = "جایگاه دیده‌بانی"
+		"market":
+			size = Vector3(9, 5, 8)
+			tint = Color("#9b744c")
+			title = "بازار"
+		"granary":
+			size = Vector3(8, 4, 7)
+			tint = Color("#8a7047")
+			title = "انبار غله"
+		"royal_hall":
+			size = Vector3(14, 7, 12)
+			tint = Color("#b39a69")
+			title = "تالار دیوان شاهی"
+	_add_building(at, size, tint, title, player_buildings_root)
+	if record:
+		built_structures.append({"kind": kind, "position": at})
+
+func _restore_player_structures() -> void:
+	if player_buildings_root == null:
+		return
+	for child in player_buildings_root.get_children():
+		child.free()
+	for structure in built_structures:
+		var kind := str(structure.get("kind", "house"))
+		var at: Vector3 = structure.get("position", Vector3.ZERO)
+		_add_player_structure(kind, at, false)
 
 func _spawn_resource(kind: String, at: Vector3, amount: int) -> void:
 	var node := ResourceScript.new() as CyrusResourceNode
@@ -1061,7 +1106,7 @@ func _place_building(point: Vector3) -> void:
 			message_label.text = "چوب کافی برای ساخت خانه نداری."
 			return
 		wood -= 60
-		_add_building(point, Vector3(4.8, 2.8, 4.8), Color(0.66, 0.51, 0.32), "خانه")
+		_add_player_structure("house", point)
 		houses_built += 1
 		if campaign_chapter == 0 and mission_step == 2:
 			mission_step = 3
@@ -1071,14 +1116,14 @@ func _place_building(point: Vector3) -> void:
 			return
 		wood -= 100
 		stone -= 60
-		_add_building(point, Vector3(7.0, 3.6, 6.0), Color(0.48, 0.35, 0.25), "سربازخانه")
+		_add_player_structure("barracks", point)
 	elif build_mode == "watchpost":
 		if wood < 100 or stone < 40:
 			message_label.text = "برای جایگاه دیده‌بانی به 100 چوب و 40 سنگ نیاز داری."
 			return
 		wood -= 100
 		stone -= 40
-		_add_building(point, Vector3(5.0, 6.5, 5.0), Color(0.58, 0.45, 0.29), "جایگاه دیده‌بانی")
+		_add_player_structure("watchpost", point)
 		watchposts_built += 1
 		if campaign_chapter == 2 and mission_step == 2:
 			mission_step = 3
@@ -1090,7 +1135,7 @@ func _place_building(point: Vector3) -> void:
 		wood -= 120
 		stone -= 80
 		markets_built += 1
-		_add_building(point, Vector3(9, 5, 8), Color("#9b744c"), "بازار")
+		_add_player_structure("market", point)
 	elif build_mode == "granary":
 		if wood < 90 or stone < 50:
 			message_label.text = "برای انبار غله به 90 چوب و 50 سنگ نیاز داری."
@@ -1098,7 +1143,7 @@ func _place_building(point: Vector3) -> void:
 		wood -= 90
 		stone -= 50
 		granaries_built += 1
-		_add_building(point, Vector3(8, 4, 7), Color("#8a7047"), "انبار غله")
+		_add_player_structure("granary", point)
 	elif build_mode == "royal_hall":
 		if campaign_chapter < 3:
 			message_label.text = "این سازه در فصل پادشاهی در دسترس است."
@@ -1112,7 +1157,7 @@ func _place_building(point: Vector3) -> void:
 		wood -= 140
 		stone -= 140
 		royal_halls_built += 1
-		_add_building(point, Vector3(14, 7, 12), Color("#b39a69"), "تالار دیوان شاهی")
+		_add_player_structure("royal_hall", point)
 		if mission_step == 2:
 			mission_step = 3
 			message_label.text = "مأموریت فصل چهارم کامل شد؛ دیوان شاهی برپا شد."
@@ -1173,6 +1218,7 @@ func _advance_campaign() -> void:
 	markets_built = 0
 	granaries_built = 0
 	royal_halls_built = 0
+	built_structures.clear()
 	if campaign_chapter >= 3:
 		population = 120
 	mission_step = 0
@@ -1205,6 +1251,7 @@ func _save_game(show_message: bool = true) -> void:
 	save.set_value("city", "granaries_built", granaries_built)
 	save.set_value("city", "royal_halls_built", royal_halls_built)
 	save.set_value("city", "population", population)
+	save.set_value("city", "built_structures", built_structures)
 	save.set_value("empire", "provinces", provinces)
 	var positions: Array[Vector3] = []
 	for unit in units:
@@ -1234,6 +1281,8 @@ func _load_game() -> void:
 	granaries_built = int(save.get_value("city", "granaries_built", granaries_built))
 	royal_halls_built = int(save.get_value("city", "royal_halls_built", royal_halls_built))
 	population = int(save.get_value("city", "population", population))
+	built_structures = save.get_value("city", "built_structures", [])
+	_restore_player_structures()
 	provinces = save.get_value("empire", "provinces", provinces)
 	_refresh_province_panel()
 	var positions: Array = save.get_value("army", "player_positions", [])

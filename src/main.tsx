@@ -19,6 +19,7 @@ if (typeof orientation.lock === "function") {
   window.addEventListener("appinstalled", requestLandscape);
   requestLandscape();
 }
+// Android and Windows packages embed the complete Vite bundle; no remote app URL is required at launch.
 createRoot(document.getElementById("root")!).render(
   <StrictMode><App /></StrictMode>
 );

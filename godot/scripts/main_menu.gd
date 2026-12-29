@@ -3,8 +3,6 @@ extends Control
 const GAME_SCENE := "res://scenes/world.tscn"
 var root_box: VBoxContainer
 var settings_panel: PanelContainer
-var master_slider: HSlider
-var music_slider: HSlider
 var status_label: Label
 
 func _ready() -> void:
@@ -120,7 +118,7 @@ func _add_menu_button(caption: String, action: Callable, primary := false) -> vo
 func _start_new_game() -> void:
 	var dir := DirAccess.open("user://")
 	if dir != null and dir.file_exists("cyrus_save.cfg"):
-		DirAccess.remove_absolute("user://cyrus_save.cfg")
+		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://cyrus_save.cfg"))
 	get_tree().change_scene_to_file(GAME_SCENE)
 
 func _continue_game() -> void:

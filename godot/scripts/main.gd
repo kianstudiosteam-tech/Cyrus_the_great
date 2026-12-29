@@ -720,8 +720,9 @@ func _process(delta: float) -> void:
 	if Input.is_key_pressed(KEY_D): move.x += 1
 	if move.length() > 0:
 		camera.position += move.normalized() * camera_speed * delta
-	camera.position.x = clamp(camera.position.x, -62.0, 62.0)
-	camera.position.z = clamp(camera.position.z, -62.0, 62.0)
+	var camera_limit := 100.0 if campaign_chapter >= 2 else (86.0 if campaign_chapter == 1 else 62.0)
+	camera.position.x = clamp(camera.position.x, -camera_limit, camera_limit)
+	camera.position.z = clamp(camera.position.z, -camera_limit, camera_limit)
 
 func _ground_point(screen: Vector2) -> Vector3:
 	var origin := camera.project_ray_origin(screen)

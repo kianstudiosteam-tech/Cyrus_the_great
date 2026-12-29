@@ -1,6 +1,8 @@
 extends CharacterBody3D
 class_name CyrusRTSUnit
 
+signal defeated(unit: CyrusRTSUnit)
+
 @export var move_speed: float = 4.2
 @export var is_player: bool = true
 @export var is_worker: bool = false
@@ -155,6 +157,7 @@ func apply_damage(raw_damage: float) -> void:
 	health = maxf(0.0, health - maxf(1.0, raw_damage - armor))
 	_update_health_bar()
 	if health <= 0.0:
+		defeated.emit(self)
 		queue_free()
 
 func set_selected(value: bool) -> void:

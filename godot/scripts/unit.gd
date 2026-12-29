@@ -154,6 +154,8 @@ func _update_health_bar() -> void:
 		material.albedo_color = Color("#75a85b") if ratio > 0.55 else (Color("#d5a448") if ratio > 0.25 else Color("#b94d42"))
 
 func apply_damage(raw_damage: float) -> void:
+	if health <= 0.0:
+		return
 	health = maxf(0.0, health - maxf(1.0, raw_damage - armor))
 	_update_health_bar()
 	if health <= 0.0:

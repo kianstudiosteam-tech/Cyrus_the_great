@@ -357,8 +357,9 @@ func _ground_point(screen: Vector2) -> Vector3:
 
 func _select_at(screen: Vector2) -> void:
 	if touch_command_mode != "":
-		_command_selected(screen)
+		var requested_mode := touch_command_mode
 		touch_command_mode = ""
+		_command_selected(screen, requested_mode)
 		return
 	if build_mode != "":
 		_place_building(_ground_point(screen))
@@ -407,7 +408,7 @@ func _select_box(box: Rect2) -> void:
 			unit.set_selected(true)
 	_update_hud()
 
-func _command_selected(screen: Vector2) -> void:
+func _command_selected(screen: Vector2, requested_mode: String = "") -> void:
 	if selected_units.is_empty():
 		return
 	var enemy_target: CyrusRTSUnit = null
@@ -421,14 +422,14 @@ func _command_selected(screen: Vector2) -> void:
 			enemy_screen_distance = d
 			enemy_target = enemy
 	if enemy_target != null:
-		if touch_command_mode == "move":
+		if requested_mode == "move":
 			enemy_target = null
 		else:
 			for unit in selected_units:
 				unit.command_attack(enemy_target)
 			message_label.text = "فرمان درگیری صادر شد."
 			return
-	elif touch_command_mode == "attack":
+	elif requested_mode == "attack":
 		message_label.text = "هدف دشمنی در این نقطه پیدا نشد."
 		return
 	var point := _ground_point(screen)

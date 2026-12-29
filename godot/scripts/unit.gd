@@ -21,6 +21,9 @@ var attack_damage := 12.0
 var attack_range := 2.8
 var attack_interval := 1.15
 var armor := 0.0
+var patrol_origin := Vector3.ZERO
+var patrol_destination := Vector3.ZERO
+var patrol_to_destination := true
 var health_bar: MeshInstance3D
 var health_bar_fill: MeshInstance3D
 
@@ -165,6 +168,30 @@ func command_move(point: Vector3) -> void:
 	destination = point
 	destination.y = 0.0
 
+func command_attack_move(point: Vector3) -> void:
+	attack_target = null
+	gather_target = null
+	order = "attack_move"
+	destination = point
+	destination.y = 0.0
+
+func command_patrol(point: Vector3) -> void:
+	attack_target = null
+	gather_target = null
+	order = "patrol"
+	patrol_origin = global_position
+	patrol_destination = point
+	patrol_to_destination = true
+	destination = patrol_destination
+	destination.y = 0.0
+
+func command_hold() -> void:
+	attack_target = null
+	gather_target = null
+	order = "hold"
+	destination = global_position
+	velocity = Vector3.ZERO
+
 func command_attack(target: CyrusRTSUnit) -> void:
 	if target == null or target.is_player == is_player:
 		return
@@ -197,6 +224,18 @@ func _physics_process(delta: float) -> void:
 			if nearest != null:
 				attack_target = nearest
 				order = "attack"
+	if order == "attack_move" and not is_instance_valid(attack_target):
+		var nearby_enemy: CyrusRTSUnit = null
+		var nearby_distance := 11.0
+		if get_parent().has_method("get_enemy_units"):
+			for candidate in get_parent().get_enemy_units():
+				if is_instance_valid(candidate):
+					var candidate_distance := global_position.distance_to(candidate.global_position)
+					if candidate_distance < nearby_distance:
+						nearby_distance = candidate_distance
+						nearby_enemy = candidate
+		if nearby_enemy != null:
+			attack_target = nearby_enemy
 	if is_instance_valid(attack_target):
 		var combat_distance := global_position.distance_to(attack_target.global_position)
 		if combat_distance > attack_range:
@@ -216,7 +255,14 @@ func _physics_process(delta: float) -> void:
 		velocity.y = 0.0
 		move_and_slide()
 		return
-	if order == "gather" and is_instance_valid(gather_target):
+	if order == "patrol":
+		if global_position.distance_to(destination) < 0.8:
+			patrol_to_destination = not patrol_to_destination
+			destination = patrol_destination if patrol_to_destination else patrol_origin
+		_move_toward_destination(delta)
+	elif order == "attack_move":
+		_move_toward_destination(delta)
+	elif order == "gather" and is_instance_valid(gather_target):
 		var distance_to_node := global_position.distance_to(gather_target.global_position)
 		if distance_to_node < 2.2:
 			velocity.x = move_toward(velocity.x, 0.0, move_speed * 5.0 * delta)
@@ -235,6 +281,9 @@ func _physics_process(delta: float) -> void:
 			_move_toward_destination(delta)
 	elif order == "move":
 		_move_toward_destination(delta)
+	elif order == "hold":
+		velocity.x = move_toward(velocity.x, 0.0, move_speed * 5.0 * delta)
+		velocity.z = move_toward(velocity.z, 0.0, move_speed * 5.0 * delta)
 	else:
 		velocity.x = move_toward(velocity.x, 0.0, move_speed * 5.0 * delta)
 		velocity.z = move_toward(velocity.z, 0.0, move_speed * 5.0 * delta)

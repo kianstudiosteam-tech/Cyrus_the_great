@@ -1,0 +1,6 @@
+{
+  "id":"./","name":"کوروش بزرگ | Cyrus the Great","short_name":"کوروش بزرگ",
+  "description":"بازی ماجراجویی تاریخی ساختهٔ Kian Studios","lang":"fa","dir":"rtl",
+  "start_url":"./","scope":"./","display":"fullscreen","orientation":"landscape",
+  "background_color":"#09080b","theme_color":"#09080b","categories":["games","entertainment"]
+}

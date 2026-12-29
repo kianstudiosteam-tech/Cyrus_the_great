@@ -469,7 +469,7 @@ func _build_hud() -> void:
 	hud_label.add_theme_font_size_override("font_size", 18)
 	top.add_child(hud_label)
 	var help := Label.new()
-	help.text = "انتخاب گروه: کشیدن کادر | حرکت: کلیک راست | دوربین: WASD | ساخت خانه: H | سربازخانه: B | پیاده: T | کماندار: Y | نگهبان: U | گفت‌وگو: E"
+	help.text = "انتخاب گروه: کشیدن کادر | حرکت: کلیک راست | دوربین: WASD | خانه: H | سربازخانه: B | دیده‌بانی: K | پیاده: T | کماندار: Y | نگهبان: U | گفت‌وگو: E"
 	help.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 	help.position.y = -42
 	help.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -624,7 +624,8 @@ func _update_hud() -> void:
 	if hud_label == null:
 		return
 	if campaign_button != null and is_instance_valid(campaign_button):
-		campaign_button.visible = campaign_chapter == 0 and mission_step >= 3
+		campaign_button.visible = campaign_chapter < 2 and mission_step >= 3
+		campaign_button.text = "ادامهٔ داستان: ورود به جوانی" if campaign_chapter == 1 else "ادامهٔ داستان: ورود به نوجوانی"
 	var workers := 0
 	var living_enemies := 0
 	for enemy in enemy_units:

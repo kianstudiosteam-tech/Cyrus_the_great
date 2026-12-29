@@ -114,6 +114,12 @@ export default function Game() {
   }
 
   const active = ch.missions.filter((m) => !missionDone(m, game));
+  const scenario = ({
+    4: { id: 'media', title: 'سناریوی ماد' },
+    6: { id: 'lydia', title: 'سناریوی لیدی' },
+    7: { id: 'babylon', title: 'سناریوی بابل' },
+    9: { id: 'araxes', title: 'سناریوی شرق' },
+  } as Record<number, { id: string; title: string }>)[ch.num] || { id: `practice-ch-${ch.num}`, title: 'میدان تمرین فرماندهی' };
   return (
     <div className="absolute inset-0 bg-black overflow-hidden select-none">
       <WorldCanvas chapter={ch} settings={settings} paused={!!panel || !!dlg || battleOpen} quest={quest} done={done} onNear={setNear} onInteract={interact} dpad={dpad} cyrus={ch.num >= 4} />
@@ -127,7 +133,7 @@ export default function Game() {
         </div>
         <div className="flex gap-2 flex-wrap justify-end pointer-events-auto">
           <button className="btn btn-sm glass" onClick={() => setPanel('manage')} title="M">🏛 مدیریت</button>
-          {ch.num >= 4 && <button className="btn btn-sm glass" onClick={() => setBattleOpen(true)}>⚔ میدان تمرین</button>}
+          {ch.num >= 4 && <button className="btn btn-sm glass" onClick={() => setBattleOpen(true)}>⚔ {scenario.title}</button>}
           <button className="btn btn-sm glass" onClick={() => setPanel('journal')} title="J">📜 مأموریت‌ها</button>
           <button className="btn btn-sm glass" onClick={() => { setInvTab('bag'); setPanel('inv'); }} title="I">🎒 کوله‌پشتی</button>
           <button className="btn btn-sm glass" onClick={() => setPanel('pause')} title="Esc">⏸ مکث</button>
@@ -218,7 +224,7 @@ export default function Game() {
         </div>
       )}
 
-      {battleOpen && <BattleEncounter onClose={() => setBattleOpen(false)} />}
+      {battleOpen && <BattleEncounter scenarioId={scenario.id} scenarioTitle={scenario.title} onClose={() => setBattleOpen(false)} />}
 
       {/* panels */}
       {panel === 'manage' && <ManagePanel onClose={() => setPanel(null)} />}

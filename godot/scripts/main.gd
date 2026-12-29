@@ -19,6 +19,10 @@ var wood := 180
 var stone := 120
 var food := 150
 var build_mode := ""
+var mission_step := 0
+var wood_gathered := 0
+var houses_built := 0
+var talked_to: Dictionary = {}
 
 func _ready() -> void:
 	_build_world()
@@ -212,22 +216,40 @@ func _build_hud() -> void:
 	root.add_child(message_label)
 
 func _spawn_initial_units() -> void:
+	_spawn_unit(false, Vector3(2.0, 0, 2.0), true)
 	for i in range(4):
 		_spawn_unit(true, Vector3(cos(TAU * float(i) / 4.0) * 7.0, 0, sin(TAU * float(i) / 4.0) * 7.0))
 	for i in range(4):
 		_spawn_unit(false, Vector3(-4.0 + float(i) * 2.6, 0, 5.5))
 
-func _spawn_unit(worker: bool, at: Vector3) -> void:
+func _spawn_unit(worker: bool, at: Vector3, hero: bool = false) -> void:
 	var unit := UnitScript.new() as CyrusRTSUnit
 	unit.is_player = true
 	unit.is_worker = worker
+	unit.is_hero = hero
 	add_child(unit)
 	unit.position = at
 	units.append(unit)
 
 func add_resource(kind: String, amount: int) -> void:
 	match kind:
-		"wood": wood += amount
+		"wood":
+			wood += amount
+			wood_gathered += amount
+			if mission_step == 1 and wood_gathered >= 50:
+				mission_step = 2
+				message_label.text = "مرحلهٔ دوم کامل شد؛ حالا یک خانهٔ تازه برای مردم بساز."
+		"stone": stone += amount
+		"food": food += amount
+	_update_hud()
+
+func _mission_text() -> String:
+	match mission_step:
+		0: return "مأموریت: با سه نفر از مردم روستا گفت‌وگو کن (%d/3)" % talked_to.size()
+		1: return "مأموریت: ۵۰ واحد چوب گردآوری کن (%d/50)" % wood_gathered
+		2: return "مأموریت: یک خانهٔ تازه بساز (%d/1)" % houses_built
+		_: return "فصل نخست: اعتماد مردم روستا را به دست آوردی؛ ادامهٔ داستان در راه است."
+
 		"stone": stone += amount
 		"food": food += amount
 	_update_hud()
@@ -239,7 +261,7 @@ func _update_hud() -> void:
 	for unit in units:
 		if unit.is_worker:
 			workers += 1
-	hud_label.text = "کوروش بزرگ | روستای انشان    چوب: %d    سنگ: %d    آذوقه: %d    کارگر: %d    نیرو: %d    انتخاب: %d" % [wood, stone, food, workers, units.size() - workers, selected_units.size()]
+	hud_label.text = "کوروش بزرگ | کودکی کوروش | چوب: %d | سنگ: %d | آذوقه: %d | کارگر: %d | نیرو: %d | انتخاب: %d\n%s" % [wood, stone, food, workers, units.size() - workers, selected_units.size(), _mission_text()]
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
@@ -313,6 +335,12 @@ func _select_at(screen: Vector2) -> void:
 			best_npc = npc
 	if best_npc != null:
 		message_label.text = best_npc.speak()
+		if not talked_to.has(best_npc.character_name):
+			talked_to[best_npc.character_name] = true
+			if mission_step == 0 and talked_to.size() >= 3:
+				mission_step = 1
+				message_label.text += "\nمأموریت تازه: برای آبادانی روستا ۵۰ واحد چوب گردآوری کن."
+		_update_hud()
 		return
 	var best: CyrusRTSUnit = null
 	var best_distance := 42.0
@@ -375,6 +403,9 @@ func _place_building(point: Vector3) -> void:
 			return
 		wood -= 60
 		_add_building(point, Vector3(4.8, 2.8, 4.8), Color(0.66, 0.51, 0.32), "خانه")
+		houses_built += 1
+		if mission_step == 2:
+			mission_step = 3
 	elif build_mode == "barracks":
 		if wood < 100 or stone < 60:
 			message_label.text = "برای سربازخانه به 100 چوب و 60 سنگ نیاز داری."

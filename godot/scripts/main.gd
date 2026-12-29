@@ -68,6 +68,11 @@ func _build_world() -> void:
 			continue
 		_add_tree_decoration(Vector3(x, 0, z))
 	_add_river()
+	_add_bridge()
+	_add_farmland(Vector3(22, 0.06, 30))
+	_add_well(Vector3(11, 0, 15))
+	_add_building(Vector3(-5, 0, -19), Vector3(5, 2.7, 4.5), Color(0.58, 0.43, 0.28), "بازارچه")
+	_add_building(Vector3(15, 0, -19), Vector3(4.5, 3.2, 4.5), Color(0.48, 0.42, 0.31), "تالار شورا")
 	_spawn_resource("wood", Vector3(-23, 0, -18), 650)
 	_spawn_resource("wood", Vector3(-29, 0, -23), 650)
 	_spawn_resource("wood", Vector3(-19, 0, -27), 650)
@@ -89,6 +94,14 @@ func _build_world() -> void:
 		"راه شمالی از کنار رود می‌گذرد و در باران گل‌آلود می‌شود.",
 		"چند مسافر از آبادی‌های دورتر به اینجا آمده‌اند.",
 		"اگر راه‌ها امن باشند، دادوستد روستا رونق می‌گیرد."
+	])
+	_spawn_npc("وهومن", "سفالگر", Vector3(-16, 0, 7), [
+		"برای ساخت ظرف‌های سفالی به آب و خاک مناسب نیاز داریم.",
+		"بازارچه وقتی جان می‌گیرد که راه‌ها به روستاهای اطراف وصل باشند."
+	])
+	_spawn_npc("آذر", "دامدار", Vector3(25, 0, 18), [
+		"گله‌ها در دشت جنوبی چرا می‌کنند؛ باید از چراگاه مراقبت کنیم.",
+		"آذوقهٔ کافی، آرامش خانواده‌ها را تضمین می‌کند."
 	])
 
 func _add_path() -> void:
@@ -113,6 +126,71 @@ func _add_river() -> void:
 	material.albedo_color = Color(0.12, 0.34, 0.43)
 	material.roughness = 0.22
 	water.material_override = material
+	add_child(water)
+
+
+func _add_bridge() -> void:
+	var deck := MeshInstance3D.new()
+	var deck_mesh := BoxMesh.new()
+	deck_mesh.size = Vector3(15.0, 0.35, 5.0)
+	deck.mesh = deck_mesh
+	deck.position = Vector3(-54, 0.35, 0)
+	var wood_mat := StandardMaterial3D.new()
+	wood_mat.albedo_color = Color(0.34, 0.23, 0.14)
+	deck.material_override = wood_mat
+	add_child(deck)
+	for i in range(8):
+		var plank := MeshInstance3D.new()
+		var plank_mesh := BoxMesh.new()
+		plank_mesh.size = Vector3(0.16, 0.08, 5.2)
+		plank.mesh = plank_mesh
+		plank.position = Vector3(-60.5 + float(i) * 1.85, 0.57, 0)
+		plank.material_override = wood_mat
+		add_child(plank)
+
+func _add_farmland(center: Vector3) -> void:
+	var soil := MeshInstance3D.new()
+	var patch := PlaneMesh.new()
+	patch.size = Vector2(18.0, 14.0)
+	soil.mesh = patch
+	soil.position = center
+	var soil_mat := StandardMaterial3D.new()
+	soil_mat.albedo_color = Color(0.38, 0.29, 0.17)
+	soil.material_override = soil_mat
+	add_child(soil)
+	for row in range(7):
+		var furrow := MeshInstance3D.new()
+		var line := BoxMesh.new()
+		line.size = Vector3(0.16, 0.12, 12.5)
+		furrow.mesh = line
+		furrow.position = center + Vector3(-7.0 + float(row) * 2.3, 0.12, 0)
+		var crop := StandardMaterial3D.new()
+		crop.albedo_color = Color(0.46, 0.52, 0.23)
+		furrow.material_override = crop
+		add_child(furrow)
+
+func _add_well(at: Vector3) -> void:
+	var base := MeshInstance3D.new()
+	var ring := CylinderMesh.new()
+	ring.top_radius = 1.25
+	ring.bottom_radius = 1.35
+	ring.height = 0.8
+	base.mesh = ring
+	base.position = at + Vector3(0, 0.4, 0)
+	var stone_mat := StandardMaterial3D.new()
+	stone_mat.albedo_color = Color(0.48, 0.43, 0.34)
+	base.material_override = stone_mat
+	add_child(base)
+	var water := MeshInstance3D.new()
+	var disk := CylinderMesh.new()
+	disk.top_radius = 0.92
+	disk.bottom_radius = 0.92
+	disk.height = 0.08
+	water.mesh = disk
+	water.position = at + Vector3(0, 0.78, 0)
+	var water_mat := StandardMaterial3D.new()
+	water_mat.albedo_color = Color(0.13, 0.34, 0.43)
+	water.material_override = water_mat
 	add_child(water)
 
 func _add_tree_decoration(at: Vector3) -> void:

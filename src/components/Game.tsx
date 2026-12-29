@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import WorldCanvas from './WorldCanvas';
+import BattleEncounter from './BattleEncounter';
 import Cinematic from './Cinematic';
 import ManagePanel, { ResBar } from './ManagePanel';
 import { SaveSlots } from './ChapterSelect';
@@ -23,6 +24,7 @@ export default function Game() {
   const [dlg, setDlg] = useState<Dlg | null>(null);
   const [near, setNear] = useState<Poi | null>(null);
   const [finish, setFinish] = useState(false);
+  const [battleOpen, setBattleOpen] = useState(false);
   const [invTab, setInvTab] = useState<'bag' | 'codex'>('bag');
   const [journalOpen, setJournalOpen] = useState(true);
   const dpad = useRef({ x: 0, y: 0, sprint: false });
@@ -125,6 +127,7 @@ export default function Game() {
         </div>
         <div className="flex gap-2 flex-wrap justify-end pointer-events-auto">
           <button className="btn btn-sm glass" onClick={() => setPanel('manage')} title="M">🏛 مدیریت</button>
+          {ch.num >= 4 && <button className="btn btn-sm glass" onClick={() => setBattleOpen(true)}>⚔ میدان تمرین</button>}
           <button className="btn btn-sm glass" onClick={() => setPanel('journal')} title="J">📜 مأموریت‌ها</button>
           <button className="btn btn-sm glass" onClick={() => { setInvTab('bag'); setPanel('inv'); }} title="I">🎒 کوله‌پشتی</button>
           <button className="btn btn-sm glass" onClick={() => setPanel('pause')} title="Esc">⏸ مکث</button>
@@ -214,6 +217,8 @@ export default function Game() {
           </div>
         </div>
       )}
+
+      {battleOpen && <BattleEncounter onClose={() => setBattleOpen(false)} />}
 
       {/* panels */}
       {panel === 'manage' && <ManagePanel onClose={() => setPanel(null)} />}

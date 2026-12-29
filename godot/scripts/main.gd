@@ -24,12 +24,19 @@ var touch_command_mode := ""
 var formation_mode := "line"
 var control_groups: Dictionary = {}
 var touch_pan := Vector2.ZERO
+var campaign_chapter := 0
 var mission_step := 0
 var wood_gathered := 0
+var stone_gathered := 0
 var houses_built := 0
+var units_trained := 0
 var talked_to: Dictionary = {}
+var campaign_button: Button
 
 func _ready() -> void:
+	var saved := ConfigFile.new()
+	if saved.load("user://cyrus_save.cfg") == OK:
+		campaign_chapter = int(saved.get_value("campaign", "chapter", 0))
 	_build_world()
 	_build_camera()
 	_build_hud()
@@ -39,6 +46,9 @@ func _ready() -> void:
 	_update_hud()
 
 func _build_world() -> void:
+	if campaign_chapter >= 1:
+		_build_adolescent_map()
+		return
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-52, -28, 0)
 	sun.light_energy = 1.35
@@ -263,6 +273,103 @@ func _spawn_npc(person_name: String, job: String, at: Vector3, dialogue: Array[S
 	npc.position = at
 	npcs.append(npc)
 
+func _build_adolescent_map() -> void:
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-48, -32, 0)
+	sun.light_energy = 1.45
+	add_child(sun)
+	var ground := MeshInstance3D.new()
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(190, 160)
+	ground.mesh = plane
+	var earth := StandardMaterial3D.new()
+	earth.albedo_color = Color("#a18a62")
+	earth.roughness = 1.0
+	ground.material_override = earth
+	add_child(ground)
+	var body := StaticBody3D.new()
+	var collider := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = Vector3(190, 0.2, 160)
+	collider.shape = shape
+	collider.position.y = -0.12
+	body.add_child(collider)
+	add_child(body)
+	_add_building(Vector3(-48, 0, -28), Vector3(12, 5, 10), Color("#8a6948"), "کاروانسرای راه")
+	_add_building(Vector3(38, 0, 28), Vector3(10, 4, 9), Color("#806044"), "آبادی شرقی")
+	_add_building(Vector3(-4, 0, 2), Vector3(8, 4, 8), Color("#96734e"), "پاسگاه راه")
+	var road_mat := StandardMaterial3D.new()
+	road_mat.albedo_color = Color("#c1a477")
+	for i in range(3):
+		var road := MeshInstance3D.new()
+		var road_mesh := BoxMesh.new()
+		road_mesh.size = Vector3(5.5, 0.06, 68.0)
+		road.mesh = road_mesh
+		road.position = Vector3(-45.0 + float(i) * 44.0, 0.04, 0)
+		road.rotation.y = -0.42 if i == 1 else 0.16
+		road.material_override = road_mat
+		add_child(road)
+	for i in range(16):
+		var ridge := MeshInstance3D.new()
+		var rock := SphereMesh.new()
+		rock.radius = 1.0
+		rock.height = 2.0
+		ridge.mesh = rock
+		ridge.scale = Vector3(5.0 + float(i % 3), 2.2 + float(i % 2), 3.2)
+		ridge.position = Vector3(-82.0 + float(i % 8) * 23.0, 1.0, -66.0 if i < 8 else 66.0)
+		var rock_mat := StandardMaterial3D.new()
+		rock_mat.albedo_color = Color("#75664f")
+		ridge.material_override = rock_mat
+		add_child(ridge)
+	for i in range(34):
+		var x := float((i * 29) % 165) - 82.0
+		var z := float((i * 47) % 130) - 65.0
+		if abs(x) < 14.0 and abs(z) < 12.0:
+			continue
+		_add_tree_decoration(Vector3(x, 0, z))
+	var stream := MeshInstance3D.new()
+	var stream_mesh := PlaneMesh.new()
+	stream_mesh.size = Vector2(12, 150)
+	stream.mesh = stream_mesh
+	stream.position = Vector3(62, 0.035, 0)
+	var water := StandardMaterial3D.new()
+	water.albedo_color = Color("#477b83")
+	water.roughness = 0.28
+	stream.material_override = water
+	add_child(stream)
+	var crossing := MeshInstance3D.new()
+	var crossing_mesh := BoxMesh.new()
+	crossing_mesh.size = Vector3(17, 0.45, 6)
+	crossing.mesh = crossing_mesh
+	crossing.position = Vector3(62, 0.35, 18)
+	crossing.material_override = road_mat
+	add_child(crossing)
+	_add_farmland(Vector3(36, 0.06, 42))
+	_add_well(Vector3(42, 0, 23))
+	_spawn_resource("stone", Vector3(-70, 0, -30), 700)
+	_spawn_resource("stone", Vector3(-76, 0, -22), 700)
+	_spawn_resource("stone", Vector3(3, 0, -48), 700)
+	_spawn_resource("wood", Vector3(-28, 0, 42), 500)
+	_spawn_resource("wood", Vector3(-34, 0, 48), 500)
+	_spawn_resource("food", Vector3(34, 0, 48), 500)
+	_spawn_resource("food", Vector3(43, 0, 50), 500)
+	_spawn_npc("بَغابوخش", "راهنمای کاروان", Vector3(-42, 0, -16), [
+		"این راه، آبادی‌های دوردست را به دشت پیوند می‌دهد.",
+		"مسافران از ناامنی مسیر و کمبود آذوقه شکایت دارند."
+	])
+	_spawn_npc("اَرته‌دخت", "سرپرست آبادی", Vector3(34, 0, 20), [
+		"پیش از هر تصمیم، نیاز مردم این آبادی را بشنو.",
+		"اگر راه امن و آذوقه فراهم باشد، خانواده‌ها در اینجا می‌مانند."
+	])
+	_spawn_npc("هَخامنش", "سنگ‌تراش", Vector3(-65, 0, -12), [
+		"سنگ مناسب در برآمدگی‌های غربی پیدا می‌شود.",
+		"ساختن جایگاه نگهبانی به نیروی آموزش‌دیده نیاز دارد."
+	])
+	_spawn_npc("ویشتاسپ", "کشاورز", Vector3(42, 0, 40), [
+		"باران امسال کم بوده؛ ذخیرهٔ آذوقه را جدی بگیر.",
+		"راه میان آبادی و چشمه باید باز بماند."
+	])
+
 func _build_camera() -> void:
 	camera = Camera3D.new()
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
@@ -299,6 +406,13 @@ func _build_hud() -> void:
 	message_label.add_theme_font_size_override("font_size", 18)
 	message_label.add_theme_color_override("font_color", Color(1.0, 0.91, 0.69))
 	root.add_child(message_label)
+	campaign_button = Button.new()
+	campaign_button.text = "پایان فصل نخست: ورود به نوجوانی"
+	campaign_button.position = Vector2(18, 116)
+	campaign_button.custom_minimum_size = Vector2(310, 48)
+	campaign_button.visible = campaign_chapter == 0 and mission_step >= 3
+	campaign_button.pressed.connect(_advance_campaign)
+	root.add_child(campaign_button)
 	var action_bar := HBoxContainer.new()
 	action_bar.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
 	action_bar.position = Vector2(-390, -112)
@@ -354,6 +468,13 @@ func _add_pan_button(parent: GridContainer, caption: String, direction: Vector2)
 	parent.add_child(button)
 
 func _spawn_initial_units() -> void:
+	if campaign_chapter >= 1:
+		_spawn_unit(false, Vector3(-8, 0, 4), true)
+		for i in range(3):
+			_spawn_unit(true, Vector3(-13.0 + float(i) * 3.0, 0, 8))
+		for i in range(3):
+			_spawn_unit(false, Vector3(-5.0 + float(i) * 3.0, 0, 10))
+		return
 	_spawn_unit(false, Vector3(2.0, 0, 2.0), true)
 	for i in range(4):
 		_spawn_unit(true, Vector3(cos(TAU * float(i) / 4.0) * 7.0, 0, sin(TAU * float(i) / 4.0) * 7.0))
@@ -389,12 +510,23 @@ func add_resource(kind: String, amount: int) -> void:
 			if mission_step == 1 and wood_gathered >= 50:
 				mission_step = 2
 				message_label.text = "مرحلهٔ دوم کامل شد؛ حالا یک خانهٔ تازه برای مردم بساز."
-		"stone": stone += amount
+		"stone":
+			stone += amount
+			stone_gathered += amount
+			if campaign_chapter == 1 and mission_step == 1 and stone_gathered >= 80:
+				mission_step = 2
+				message_label.text = "سنگ کافی فراهم شد؛ اکنون یک نیروی تازه آموزش بده."
 		"food": food += amount
 	_save_game(false)
 	_update_hud()
 
 func _mission_text() -> String:
+	if campaign_chapter == 1:
+		match mission_step:
+			0: return "فصل دوم: با دو نفر از ساکنان مسیر گفت‌وگو کن (%d/2)" % talked_to.size()
+			1: return "فصل دوم: ۸۰ واحد سنگ از تپه‌ها گردآوری کن (%d/80)" % stone_gathered
+			2: return "فصل دوم: یک نیروی تازه آموزش بده (%d/1)" % units_trained
+			_: return "فصل دوم کامل شد؛ مسیر آبادی‌ها امن‌تر شده است."
 	match mission_step:
 		0: return "مأموریت: با سه نفر از مردم روستا گفت‌وگو کن (%d/3)" % talked_to.size()
 		1: return "مأموریت: ۵۰ واحد چوب گردآوری کن (%d/50)" % wood_gathered
@@ -404,6 +536,8 @@ func _mission_text() -> String:
 func _update_hud() -> void:
 	if hud_label == null:
 		return
+	if campaign_button != null and is_instance_valid(campaign_button):
+		campaign_button.visible = campaign_chapter == 0 and mission_step >= 3
 	var workers := 0
 	var living_enemies := 0
 	for enemy in enemy_units:
@@ -412,7 +546,7 @@ func _update_hud() -> void:
 	for unit in units:
 		if unit.is_worker:
 			workers += 1
-	hud_label.text = "کوروش بزرگ | کودکی کوروش | چوب: %d | سنگ: %d | آذوقه: %d | کارگر: %d | نیرو: %d | دشمن: %d | انتخاب: %d\n%s" % [wood, stone, food, workers, units.size() - workers, living_enemies, selected_units.size(), _mission_text()]
+	hud_label.text = "کوروش بزرگ | %s | چوب: %d | سنگ: %d | آذوقه: %d | کارگر: %d | نیرو: %d | دشمن: %d | انتخاب: %d\\n%s" % ["نوجوانی کوروش" if campaign_chapter == 1 else "کودکی کوروش", wood, stone, food, workers, units.size() - workers, living_enemies, selected_units.size(), _mission_text()]
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
@@ -523,7 +657,7 @@ func _select_at(screen: Vector2) -> void:
 		message_label.text = best_npc.speak()
 		if not talked_to.has(best_npc.character_name):
 			talked_to[best_npc.character_name] = true
-			if mission_step == 0 and talked_to.size() >= 3:
+			if mission_step == 0 and talked_to.size() >= (2 if campaign_chapter == 1 else 3):
 				mission_step = 1
 				message_label.text += "\nمأموریت تازه: برای آبادانی روستا ۵۰ واحد چوب گردآوری کن."
 		_save_game(false)
@@ -640,7 +774,12 @@ func _train_unit() -> void:
 		return
 	food -= 45
 	_spawn_unit(false, Vector3(camera.position.x + 3.0, 0, camera.position.z + 3.0))
-	message_label.text = "یک نیروی تازه به گروه تو پیوست."
+	units_trained += 1
+	if campaign_chapter == 1 and mission_step == 2:
+		mission_step = 3
+		message_label.text = "مأموریت فصل دوم کامل شد؛ نیروهای تازه به گروه پیوستند."
+	else:
+		message_label.text = "یک نیروی تازه به گروه تو پیوست."
 	_save_game()
 	_update_hud()
 
@@ -669,11 +808,29 @@ func _clear_selection() -> void:
 	selected_units.clear()
 	_update_hud()
 
+func _advance_campaign() -> void:
+	if campaign_chapter != 0 or mission_step < 3:
+		return
+	campaign_chapter = 1
+	mission_step = 0
+	wood_gathered = 0
+	stone_gathered = 0
+	units_trained = 0
+	talked_to.clear()
+	wood = 140
+	stone = 90
+	food = 130
+	_save_game(false)
+	get_tree().change_scene_to_file("res://scenes/world.tscn")
+
 func _save_game(show_message: bool = true) -> void:
 	var save := ConfigFile.new()
 	save.set_value("economy", "wood", wood)
 	save.set_value("economy", "stone", stone)
 	save.set_value("economy", "food", food)
+	save.set_value("campaign", "chapter", campaign_chapter)
+	save.set_value("story", "stone_gathered", stone_gathered)
+	save.set_value("story", "units_trained", units_trained)
 	save.set_value("story", "mission_step", mission_step)
 	save.set_value("story", "wood_gathered", wood_gathered)
 	save.set_value("story", "houses_built", houses_built)
@@ -697,6 +854,8 @@ func _load_game() -> void:
 	food = int(save.get_value("economy", "food", food))
 	mission_step = int(save.get_value("story", "mission_step", mission_step))
 	wood_gathered = int(save.get_value("story", "wood_gathered", wood_gathered))
+	stone_gathered = int(save.get_value("story", "stone_gathered", stone_gathered))
+	units_trained = int(save.get_value("story", "units_trained", units_trained))
 	houses_built = int(save.get_value("story", "houses_built", houses_built))
 	talked_to = save.get_value("story", "talked_to", talked_to)
 	var positions: Array = save.get_value("army", "player_positions", [])

@@ -393,7 +393,7 @@ func _build_hud() -> void:
 	hud_label.add_theme_font_size_override("font_size", 18)
 	top.add_child(hud_label)
 	var help := Label.new()
-	help.text = "انتخاب گروه: کشیدن کادر | حرکت: کلیک راست | دوربین: WASD | زوم: چرخ ماوس | ساخت خانه: H | سربازخانه: B | آموزش نیرو: T | گفت‌وگو: E"
+	help.text = "انتخاب گروه: کشیدن کادر | حرکت: کلیک راست | دوربین: WASD | ساخت خانه: H | سربازخانه: B | پیاده: T | کماندار: Y | نگهبان: U | گفت‌وگو: E"
 	help.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 	help.position.y = -42
 	help.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -482,22 +482,24 @@ func _spawn_initial_units() -> void:
 		_spawn_unit(false, Vector3(-4.0 + float(i) * 2.6, 0, 5.5))
 
 func _spawn_enemy_patrol() -> void:
-	for i in range(6):
+	for i in range(8):
 		var enemy := UnitScript.new() as CyrusRTSUnit
 		enemy.is_player = false
 		enemy.is_worker = false
+		enemy.unit_role = "guard" if i % 3 == 0 else ("archer" if i % 3 == 1 else "infantry")
 		add_child(enemy)
-		enemy.position = Vector3(42.0 + float(i % 3) * 2.2, 0, -18.0 + float(i / 3) * 5.0)
+		enemy.position = Vector3(42.0 + float(i % 4) * 2.2, 0, -22.0 + float(i / 4) * 5.0)
 		enemy_units.append(enemy)
 
 func get_player_units() -> Array[CyrusRTSUnit]:
 	return units
 
-func _spawn_unit(worker: bool, at: Vector3, hero: bool = false) -> void:
+func _spawn_unit(worker: bool, at: Vector3, hero: bool = false, role: String = "infantry") -> void:
 	var unit := UnitScript.new() as CyrusRTSUnit
 	unit.is_player = true
 	unit.is_worker = worker
 	unit.is_hero = hero
+	unit.unit_role = role
 	add_child(unit)
 	unit.position = at
 	units.append(unit)
@@ -584,7 +586,11 @@ func _unhandled_input(event: InputEvent) -> void:
 				build_mode = "barracks"
 				message_label.text = "محل ساخت سربازخانه را با کلیک چپ انتخاب کن. هزینه: 100 چوب و 60 سنگ"
 			KEY_T:
-				_train_unit()
+				_train_unit("infantry")
+			KEY_Y:
+				_train_unit("archer")
+			KEY_U:
+				_train_unit("guard")
 			KEY_F5:
 				_save_game()
 			KEY_F9:
@@ -659,7 +665,7 @@ func _select_at(screen: Vector2) -> void:
 			talked_to[best_npc.character_name] = true
 			if mission_step == 0 and talked_to.size() >= (2 if campaign_chapter == 1 else 3):
 				mission_step = 1
-				message_label.text += "\nمأموریت تازه: برای آبادانی روستا ۵۰ واحد چوب گردآوری کن."
+				message_label.text += "\n" + ("مأموریت تازه: ۸۰ واحد سنگ از تپه‌ها گردآوری کن." if campaign_chapter == 1 else "مأموریت تازه: برای آبادانی روستا ۵۰ واحد چوب گردآوری کن.")
 		_save_game(false)
 		_update_hud()
 		return
@@ -768,18 +774,23 @@ func _place_building(point: Vector3) -> void:
 	_save_game()
 	_update_hud()
 
-func _train_unit() -> void:
-	if food < 45:
-		message_label.text = "آذوقه کافی برای آموزش نیروی تازه نداری."
+func _train_unit(role: String = "infantry") -> void:
+	var food_cost := 45 if role == "infantry" else (55 if role == "archer" else 65)
+	var wood_cost := 0 if role == "infantry" else (20 if role == "archer" else 15)
+	var stone_cost := 0 if role != "guard" else 20
+	if food < food_cost or wood < wood_cost or stone < stone_cost:
+		message_label.text = "منابع کافی نیست؛ هزینه: %d آذوقه، %d چوب، %d سنگ." % [food_cost, wood_cost, stone_cost]
 		return
-	food -= 45
-	_spawn_unit(false, Vector3(camera.position.x + 3.0, 0, camera.position.z + 3.0))
+	food -= food_cost
+	wood -= wood_cost
+	stone -= stone_cost
+	_spawn_unit(false, Vector3(camera.position.x + 3.0, 0, camera.position.z + 3.0), false, role)
 	units_trained += 1
 	if campaign_chapter == 1 and mission_step == 2:
 		mission_step = 3
-		message_label.text = "مأموریت فصل دوم کامل شد؛ نیروهای تازه به گروه پیوستند."
+		message_label.text = "مأموریت فصل دوم کامل شد؛ نیروی تازه به گروه پیوست."
 	else:
-		message_label.text = "یک نیروی تازه به گروه تو پیوست."
+		message_label.text = "%s آموزش دید و به گروه تو پیوست." % ("کماندار" if role == "archer" else ("نگهبان زره‌پوش" if role == "guard" else "پیاده‌نظام"))
 	_save_game()
 	_update_hud()
 

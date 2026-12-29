@@ -278,7 +278,7 @@ func add_resource(kind: String, amount: int) -> void:
 				message_label.text = "مرحلهٔ دوم کامل شد؛ حالا یک خانهٔ تازه برای مردم بساز."
 		"stone": stone += amount
 		"food": food += amount
-	_save_game()
+	_save_game(false)
 	_update_hud()
 
 func _mission_text() -> String:
@@ -387,6 +387,7 @@ func _select_at(screen: Vector2) -> void:
 			if mission_step == 0 and talked_to.size() >= 3:
 				mission_step = 1
 				message_label.text += "\nمأموریت تازه: برای آبادانی روستا ۵۰ واحد چوب گردآوری کن."
+		_save_game(false)
 		_update_hud()
 		return
 	var best: CyrusRTSUnit = null
@@ -521,7 +522,7 @@ func _clear_selection() -> void:
 	selected_units.clear()
 	_update_hud()
 
-func _save_game() -> void:
+func _save_game(show_message: bool = true) -> void:
 	var save := ConfigFile.new()
 	save.set_value("economy", "wood", wood)
 	save.set_value("economy", "stone", stone)
@@ -536,7 +537,7 @@ func _save_game() -> void:
 			positions.append(unit.global_position)
 	save.set_value("army", "player_positions", positions)
 	var error := save.save("user://cyrus_save.cfg")
-	if error == OK:
+	if error == OK and show_message:
 		message_label.text = "بازی ذخیره شد."
 
 func _load_game() -> void:

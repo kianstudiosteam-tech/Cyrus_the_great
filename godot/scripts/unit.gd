@@ -25,8 +25,8 @@ var health_bar: MeshInstance3D
 var health_bar_fill: MeshInstance3D
 
 func _ready() -> void:
-	health = max_health
 	_apply_role_profile()
+	health = max_health
 	destination = global_position
 	var collision := CollisionShape3D.new()
 	var shape := CapsuleShape3D.new()

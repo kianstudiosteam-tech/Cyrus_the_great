@@ -125,20 +125,38 @@ function makeBuilding(p: Poi, x: number, z: number, loc: string, materials: THRE
 function makePerson(cyrus: boolean, color: string) {
   const g = new THREE.Group();
   const robe = mat(color), skin = mat('#d7ad8a'), dark = mat('#35271d'), gold = mat('#d9ad4e');
-  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.34, 0.95, 7), robe);
-  body.position.y = 0.75; g.add(body);
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.34, 0.92, 7), robe);
+  body.position.y = 0.9; g.add(body);
   const head = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 6), skin);
-  head.position.y = 1.42; g.add(head);
+  head.position.y = 1.52; g.add(head);
   const hair = new THREE.Mesh(new THREE.SphereGeometry(0.225, 8, 5, 0, Math.PI * 2, 0, Math.PI * 0.55), dark);
-  hair.position.y = 1.48; g.add(hair);
+  hair.position.y = 1.58; g.add(hair);
   const sash = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.09, 0.08), cyrus ? gold : mat('#b9a17c'));
-  sash.position.set(0, 0.9, 0.2); g.add(sash);
+  sash.position.set(0, 0.92, 0.25); g.add(sash);
+  const armL = new THREE.Group(), armR = new THREE.Group();
+  armL.position.set(-0.25, 1.18, 0); armR.position.set(0.25, 1.18, 0);
+  for (const [pivot, sign] of [[armL, -1], [armR, 1]] as const) {
+    const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.09, 0.58, 6), robe);
+    arm.position.set(sign * 0.015, -0.27, 0); pivot.add(arm);
+    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.075, 6, 5), skin);
+    hand.position.set(sign * 0.015, -0.58, 0.015); pivot.add(hand);
+    g.add(pivot);
+  }
+  const legL = new THREE.Group(), legR = new THREE.Group();
+  legL.position.set(-0.13, 0.48, 0); legR.position.set(0.13, 0.48, 0);
+  for (const pivot of [legL, legR]) {
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.095, 0.48, 6), dark);
+    leg.position.y = -0.2; pivot.add(leg); g.add(pivot);
+  }
   if (cyrus) {
     const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.23, 0.14, 8), gold);
-    crown.position.y = 1.67; g.add(crown);
-    const cape = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.85, 0.12), mat('#7c3028'));
-    cape.position.set(0, 0.82, -0.2); g.add(cape);
+    crown.position.y = 1.77; g.add(crown);
+    const cape = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.88, 0.12), mat('#7b3028'));
+    cape.position.set(0, 0.9, -0.22); g.add(cape);
+    const hem = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.06, 0.14), gold);
+    hem.position.set(0, 0.49, -0.22); g.add(hem);
   }
+  g.userData.limbs = { armL, armR, legL, legR };
   return g;
 }
 
@@ -264,7 +282,7 @@ export default function WorldCanvas(props: Props) {
     });
 
     const start = lastPos[props.chapter.num] || { x: 0, y: 3.25 };
-    const player = makePerson(P.current.cyrus, P.current.cyrus ? '#4b2a73' : '#e4bd72');
+    const player = makePerson(P.current.cyrus, P.current.cyrus ? '#263d4f' : '#b28a52');
     player.position.set(start.x, 0, start.y); scene.add(player);
     const target = new THREE.Vector3(start.x, 0, start.y);
     const keys = new Set<string>();
@@ -359,6 +377,10 @@ export default function WorldCanvas(props: Props) {
         stepT -= dt; if (stepT <= 0) { sfx('step'); stepT = sprint ? 0.28 : 0.42; }
       }
       player.position.y = moving ? Math.abs(Math.sin(walk)) * 0.07 : Math.sin(now * 0.0018) * 0.015;
+      const limbs = player.userData.limbs as { armL: THREE.Group; armR: THREE.Group; legL: THREE.Group; legR: THREE.Group };
+      const swing = moving ? Math.sin(walk) * 0.48 : 0;
+      limbs.armL.rotation.x = swing; limbs.armR.rotation.x = -swing;
+      limbs.legL.rotation.x = -swing * 0.72; limbs.legR.rotation.x = swing * 0.72;
       lastPos[props.chapter.num] = { x: player.position.x, y: player.position.z };
       let best: Poi | null = null, bestD = 1.45;
       pois.forEach(q => {

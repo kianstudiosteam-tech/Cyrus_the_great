@@ -5,6 +5,7 @@ class_name CyrusRTSUnit
 @export var is_player: bool = true
 @export var is_worker: bool = false
 @export var is_hero: bool = false
+@export_enum("infantry", "archer", "guard") var unit_role := "infantry"
 var destination: Vector3
 var selected := false
 var selection_ring: MeshInstance3D
@@ -16,9 +17,16 @@ var health := 100.0
 var attack_target: CyrusRTSUnit
 var attack_clock := 0.0
 var ai_clock := 0.0
+var attack_damage := 12.0
+var attack_range := 2.8
+var attack_interval := 1.15
+var armor := 0.0
+var health_bar: MeshInstance3D
+var health_bar_fill: MeshInstance3D
 
 func _ready() -> void:
 	health = max_health
+	_apply_role_profile()
 	destination = global_position
 	var collision := CollisionShape3D.new()
 	var shape := CapsuleShape3D.new()
@@ -65,6 +73,86 @@ func _ready() -> void:
 	selection_ring.position.y = 0.08
 	selection_ring.visible = false
 	add_child(selection_ring)
+	_create_health_bar()
+
+func _apply_role_profile() -> void:
+	if is_worker:
+		max_health = 65.0
+		move_speed = 4.7
+		attack_damage = 4.0
+		attack_range = 1.8
+		attack_interval = 1.6
+		armor = 0.0
+	elif is_hero:
+		max_health = 190.0
+		move_speed = 4.5
+		attack_damage = 19.0
+		attack_range = 3.0
+		attack_interval = 0.95
+		armor = 3.0
+	else:
+		match unit_role:
+			"archer":
+				max_health = 78.0
+				move_speed = 3.9
+				attack_damage = 14.0
+				attack_range = 8.5
+				attack_interval = 1.75
+				armor = 0.5
+			"guard":
+				max_health = 155.0
+				move_speed = 3.2
+				attack_damage = 10.0
+				attack_range = 2.8
+				attack_interval = 1.35
+				armor = 4.0
+			_:
+				max_health = 105.0
+				move_speed = 4.2
+				attack_damage = 12.0
+				attack_range = 2.8
+				attack_interval = 1.15
+				armor = 1.0
+
+func _create_health_bar() -> void:
+	var back := MeshInstance3D.new()
+	var back_mesh := BoxMesh.new()
+	back_mesh.size = Vector3(1.0, 0.10, 0.06)
+	back.mesh = back_mesh
+	back.position = Vector3(0, 2.15, 0)
+	var back_mat := StandardMaterial3D.new()
+	back_mat.albedo_color = Color("#342b25")
+	back_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	back.material_override = back_mat
+	add_child(back)
+	health_bar_fill = MeshInstance3D.new()
+	var fill_mesh := BoxMesh.new()
+	fill_mesh.size = Vector3(0.94, 0.065, 0.07)
+	health_bar_fill.mesh = fill_mesh
+	health_bar_fill.position = Vector3(0, 2.15, 0.045)
+	var fill_mat := StandardMaterial3D.new()
+	fill_mat.albedo_color = Color("#75a85b")
+	fill_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	health_bar_fill.material_override = fill_mat
+	add_child(health_bar_fill)
+	health_bar = back
+	_update_health_bar()
+
+func _update_health_bar() -> void:
+	if health_bar_fill == null:
+		return
+	var ratio := clampf(health / max_health, 0.0, 1.0)
+	health_bar_fill.scale.x = maxf(ratio, 0.001)
+	health_bar_fill.position.x = -0.47 * (1.0 - ratio)
+	var material := health_bar_fill.material_override as StandardMaterial3D
+	if material:
+		material.albedo_color = Color("#75a85b") if ratio > 0.55 else (Color("#d5a448") if ratio > 0.25 else Color("#b94d42"))
+
+func apply_damage(raw_damage: float) -> void:
+	health = maxf(0.0, health - maxf(1.0, raw_damage - armor))
+	_update_health_bar()
+	if health <= 0.0:
+		queue_free()
 
 func set_selected(value: bool) -> void:
 	selected = value
@@ -111,18 +199,17 @@ func _physics_process(delta: float) -> void:
 				order = "attack"
 	if is_instance_valid(attack_target):
 		var combat_distance := global_position.distance_to(attack_target.global_position)
-		if combat_distance > 2.8:
+		if combat_distance > attack_range:
 			destination = attack_target.global_position
 			_move_toward_destination(delta)
 		else:
 			velocity.x = move_toward(velocity.x, 0.0, move_speed * 5.0 * delta)
 			velocity.z = move_toward(velocity.z, 0.0, move_speed * 5.0 * delta)
 			attack_clock += delta
-			if attack_clock >= 1.15:
+			if attack_clock >= attack_interval:
 				attack_clock = 0.0
-				attack_target.health -= 8.0
-				if attack_target.health <= 0.0:
-					attack_target.queue_free()
+				attack_target.apply_damage(attack_damage)
+				if not is_instance_valid(attack_target):
 					attack_target = null
 					order = "idle"
 		velocity.y = 0.0

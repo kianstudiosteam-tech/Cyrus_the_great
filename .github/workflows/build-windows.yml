@@ -10,7 +10,12 @@ on:
       - "index.html"
       - "vite.config.ts"
       - "src-tauri/**"
+      - "assets/cyrus-icon.svg"
       - ".github/workflows/build-windows.yml"
+
+concurrency:
+  group: cyrus-windows-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read

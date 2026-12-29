@@ -27,6 +27,8 @@ export default function Game() {
   const [battleOpen, setBattleOpen] = useState(false);
   const [invTab, setInvTab] = useState<'bag' | 'codex'>('bag');
   const [journalOpen, setJournalOpen] = useState(true);
+  const [stick, setStick] = useState({ x: 0, y: 0 });
+  const stickRef = useRef<HTMLDivElement>(null);
   const dpad = useRef({ x: 0, y: 0, sprint: false });
   const talkCount = useRef<Record<string, number>>({});
   const nearRef = useRef<Poi | null>(null);
@@ -189,16 +191,63 @@ export default function Game() {
       )}
 
       {touch && (
-        <div className="absolute bottom-6 right-4 grid grid-cols-3 gap-1 w-36 pointer-events-auto" style={{ touchAction: 'none' }}>
-          <span />
-          <DBtn l="▲" on={(d) => (dpad.current.y = d ? -1 : 0)} />
-          <span />
-          <DBtn l="◀" on={(d) => (dpad.current.x = d ? -1 : 0)} />
-          <DBtn l="●" on={(d) => { if (d && nearRef.current) interact(nearRef.current); }} />
-          <DBtn l="▶" on={(d) => (dpad.current.x = d ? 1 : 0)} />
-          <span />
-          <DBtn l="▼" on={(d) => (dpad.current.y = d ? 1 : 0)} />
-          <DBtn l="»" on={(d) => (dpad.current.sprint = d)} />
+        <div className="absolute bottom-5 right-4 z-20 flex flex-col items-center gap-2 pointer-events-auto select-none" style={{ touchAction: 'none' }}>
+          <button
+            className={`glass rounded-full px-4 py-2 text-xs font-bold border ${dpad.current.sprint ? 'border-[#f0c66f] bg-[#d9ad4e]/30' : 'border-white/20'}`}
+            onPointerDown={(e) => { e.preventDefault(); dpad.current.sprint = true; }}
+            onPointerUp={() => { dpad.current.sprint = false; }}
+            onPointerCancel={() => { dpad.current.sprint = false; }}
+            onLostPointerCapture={() => { dpad.current.sprint = false; }}
+          >» دویدن</button>
+          <div
+            ref={stickRef}
+            className="relative w-[132px] h-[132px] rounded-full border-2 border-[#ead39a]/65 bg-[#171421]/45 shadow-[0_8px_24px_rgba(0,0,0,.4)] backdrop-blur-sm"
+            onContextMenu={(e) => e.preventDefault()}
+            onPointerDown={(e) => {
+              e.preventDefault();
+              e.currentTarget.setPointerCapture(e.pointerId);
+              const rect = e.currentTarget.getBoundingClientRect();
+              const dx = e.clientX - (rect.left + rect.width / 2);
+              const dy = e.clientY - (rect.top + rect.height / 2);
+              const max = rect.width * 0.34;
+              const length = Math.hypot(dx, dy) || 1;
+              const scale = Math.min(1, max / length);
+              const x = dx * scale, y = dy * scale;
+              setStick({ x, y });
+              dpad.current.x = Math.abs(dx / max) < 0.12 ? 0 : Math.max(-1, Math.min(1, dx / max));
+              dpad.current.y = Math.abs(dy / max) < 0.12 ? 0 : Math.max(-1, Math.min(1, dy / max));
+            }}
+            onPointerMove={(e) => {
+              if (!e.currentTarget.hasPointerCapture(e.pointerId)) return;
+              e.preventDefault();
+              const rect = e.currentTarget.getBoundingClientRect();
+              const dx = e.clientX - (rect.left + rect.width / 2);
+              const dy = e.clientY - (rect.top + rect.height / 2);
+              const max = rect.width * 0.34;
+              const length = Math.hypot(dx, dy) || 1;
+              const scale = Math.min(1, max / length);
+              const x = dx * scale, y = dy * scale;
+              setStick({ x, y });
+              const nx = dx / max, ny = dy / max;
+              dpad.current.x = Math.abs(nx) < 0.12 ? 0 : Math.max(-1, Math.min(1, nx));
+              dpad.current.y = Math.abs(ny) < 0.12 ? 0 : Math.max(-1, Math.min(1, ny));
+            }}
+            onPointerUp={(e) => {
+              if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
+              setStick({ x: 0, y: 0 }); dpad.current.x = 0; dpad.current.y = 0;
+            }}
+            onPointerCancel={() => {
+              setStick({ x: 0, y: 0 }); dpad.current.x = 0; dpad.current.y = 0;
+            }}
+            onLostPointerCapture={() => {
+              setStick({ x: 0, y: 0 }); dpad.current.x = 0; dpad.current.y = 0;
+            }}
+            aria-label="دسته آنالوگ حرکت"
+          >
+            <div className="absolute inset-[15px] rounded-full border border-white/10" />
+            <div className="absolute left-1/2 top-1/2 w-[54px] h-[54px] -ml-[27px] -mt-[27px] rounded-full border-2 border-[#f2d18a] bg-gradient-to-br from-[#4d4030] to-[#171421] shadow-lg transition-transform duration-75"
+              style={{ transform: `translate(${stick.x}px, ${stick.y}px)` }} />
+          </div>
         </div>
       )}
 

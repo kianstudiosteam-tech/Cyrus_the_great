@@ -211,7 +211,8 @@ func _physics_process(delta: float) -> void:
 				attack_target.apply_damage(attack_damage)
 				if not is_instance_valid(attack_target):
 					attack_target = null
-					order = "idle"
+					if order != "attack_move":
+						order = "idle"
 		velocity.y = 0.0
 		move_and_slide()
 		return

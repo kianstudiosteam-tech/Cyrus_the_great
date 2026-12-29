@@ -1,9 +1,11 @@
 extends SceneTree
 
+var failed := false
+
 func _expect(condition: bool, message: String) -> void:
 	if not condition:
+		failed = true
 		push_error("SMOKE TEST FAILED: " + message)
-		quit(1)
 
 func _initialize() -> void:
 	call_deferred("_run_smoke_test")
@@ -66,5 +68,8 @@ func _run_smoke_test() -> void:
 	test_unit.command_hold()
 	_expect(test_unit.order == "hold", "Hold command should stop and hold the current position")
 
-	print("Kingdom chapter, persistence, army command and story battle smoke tests passed")
-	quit(0)
+	if failed:
+		quit(1)
+	else:
+		print("Kingdom chapter, persistence, army command and story battle smoke tests passed")
+		quit(0)

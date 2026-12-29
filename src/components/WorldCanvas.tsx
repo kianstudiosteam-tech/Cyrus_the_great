@@ -298,9 +298,11 @@ export default function WorldCanvas(props: Props) {
     let near: Poi | null = null, raf = 0, last = performance.now(), stepT = 0, walk = 0;
     let lastMap = 0;
 
+    let appliedQuality = '', appliedScale = -1;
     const resize = () => {
       const w = Math.max(1, host.clientWidth), h = Math.max(1, host.clientHeight);
       const quality = P.current.settings.quality === 'low' ? 0.65 : P.current.settings.quality === 'high' ? 1 : 0.82;
+      appliedQuality = P.current.settings.quality; appliedScale = P.current.settings.resScale;
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.25) * quality * Math.min(P.current.settings.resScale, 1.1));
       renderer.setSize(w, h, false);
       const a = w / h;
@@ -352,6 +354,7 @@ export default function WorldCanvas(props: Props) {
       raf = requestAnimationFrame(frame);
       const dt = Math.min(0.04, (now - last) / 1000); last = now;
       const settings = P.current.settings;
+      if (settings.quality !== appliedQuality || settings.resScale !== appliedScale) resize();
       let ix = 0, iz = 0;
       if (!P.current.paused) {
         if (keys.has(settings.keys.left) || keys.has('ArrowLeft')) ix -= 1;
@@ -438,7 +441,6 @@ export default function WorldCanvas(props: Props) {
     <div ref={hostRef} className="absolute inset-0 overflow-hidden" aria-label="محیط سه‌بعدی بازی">
       <div className="absolute inset-x-0 top-0 h-28 pointer-events-none" style={{ background: 'linear-gradient(180deg,rgba(13,17,20,.36),transparent)' }} />
       <canvas ref={mapRef} width={176} height={110} className="absolute bottom-4 left-4 w-36 md:w-44 rounded-md border border-[#d6b66e]/70 shadow-xl opacity-90 pointer-events-none" aria-label="نقشه کوچک" />
-      {near && !props.paused && <div className="absolute bottom-5 left-1/2 -translate-x-1/2 rounded-full border border-[#e4c47d]/70 bg-[#17160f]/85 px-4 py-2 text-sm text-[#fff0c7] shadow-xl pointer-events-none">{near.type === 'npc' ? `گفتگو با ${near.name}` : near.type === 'item' ? `برداشتن: ${near.name}` : `بازدید: ${near.name}`}</div>}
       <div className="absolute bottom-2 right-3 rounded bg-black/35 px-2 py-1 text-[10px] text-white/65 pointer-events-none hidden md:block">WASD / جهت‌نما · Shift دویدن · کلیک برای حرکت · E تعامل</div>
     </div>
   );

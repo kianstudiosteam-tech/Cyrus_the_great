@@ -173,7 +173,13 @@ export const useStore = create<Store>((set, get) => {
       get().save('auto');
     }
   };
-  const upd = (p: Partial<GameData>) => set({ game: { ...get().game, ...p } });
+  // Every committed game-state mutation also refreshes the autosave. Storage failures
+  // (private browsing / quota) must never interrupt the current session.
+  const upd = (p: Partial<GameData>) => {
+    const game = { ...get().game, ...p };
+    set({ game });
+    try { localStorage.setItem(saveKey('auto'), JSON.stringify({ t: Date.now(), game })); } catch { /* storage unavailable */ }
+  };
 
   return {
     screen: 'menu',
@@ -218,6 +224,7 @@ export const useStore = create<Store>((set, get) => {
       const rel = { ...g.relations };
       KINGDOMS.forEach((k) => { if (rel[k.id] === undefined) rel[k.id] = 10; });
       set({ game: { ...g, chapter: n, base, res, pop, loyalty, relations: rel }, hasStarted: true, screen: 'game' });
+      get().save('auto');
     },
     flag: (k) => {
       const g = get().game;
@@ -235,7 +242,8 @@ export const useStore = create<Store>((set, get) => {
     },
     build: (id) => {
       const g = get().game;
-      const b = BUILDINGS.find((x) => x.id === id)!;
+      const b = BUILDINGS.find((x) => x.id === id);
+      if (!b || b.minCh > g.chapter) { get().toast('این سازه در این فصل در دسترس نیست', 'warn'); return; }
       const res = { ...g.res };
       for (const [k, v] of Object.entries(b.cost)) if (res[k as Res] < (v as number)) { sfx('error'); get().toast('منابع کافی نیست', 'warn'); return; }
       for (const [k, v] of Object.entries(b.cost)) res[k as Res] -= v as number;
@@ -246,7 +254,8 @@ export const useStore = create<Store>((set, get) => {
     },
     recruit: (unit, qty) => {
       const g = get().game;
-      const u = UNITS.find((x) => x.id === unit)!;
+      const u = UNITS.find((x) => x.id === unit);
+      if (!u || !Number.isInteger(qty) || qty < 1) { get().toast('تعداد نیرو معتبر نیست', 'warn'); return; }
       if (armyTotal(g) + qty > armyCap(g)) { sfx('error'); get().toast('ظرفیت لشکر پر است؛ پادگان بسازید', 'warn'); return; }
       const res = { ...g.res };
       for (const [k, v] of Object.entries(u.cost)) if (res[k as Res] < (v as number) * qty) { sfx('error'); get().toast('منابع کافی نیست', 'warn'); return; }
@@ -257,7 +266,8 @@ export const useStore = create<Store>((set, get) => {
     },
     trade: (partner, r, dir, qty) => {
       const g = get().game;
-      const p = PARTNERS.find((x) => x.id === partner)!;
+      const p = PARTNERS.find((x) => x.id === partner);
+      if (!p || p.minCh > g.chapter || !Number.isInteger(qty) || qty < 1 || qty > 1000) { get().toast('معامله‌ی درخواستی معتبر نیست', 'warn'); return; }
       const hasMarket = (g.buildings.market || 0) > 0;
       const unit = BASE_PRICE[r] * p.mod[r];
       const res = { ...g.res };
@@ -275,8 +285,9 @@ export const useStore = create<Store>((set, get) => {
     },
     diplo: (k, a) => {
       const g = get().game;
-      const act = DIPLO_ACTIONS.find((x) => x.id === a)!;
-      const kd = KINGDOMS.find((x) => x.id === k)!;
+      const act = DIPLO_ACTIONS.find((x) => x.id === a);
+      const kd = KINGDOMS.find((x) => x.id === k);
+      if (!act || !kd || kd.minCh > g.chapter) { get().toast('اقدام دیپلماتیک در دسترس نیست', 'warn'); return null; }
       const rel = g.relations[k] ?? 10;
       if (g.res.silver < act.cost) { sfx('error'); get().toast('نقره کافی نیست', 'warn'); return null; }
       if (a === 'pact' && rel < 25) { sfx('error'); get().toast('روابط کافی نیست (≥ ۲۵)', 'warn'); return null; }
@@ -293,6 +304,8 @@ export const useStore = create<Store>((set, get) => {
     setTax: (t) => { upd({ tax: t }); checkMissions(); },
     provinceAction: (id, a) => {
       const g = get().game;
+      const province = PROVINCES.find((p) => p.id === id);
+      if (!province || province.minCh > g.chapter || (a !== 'agent' && a !== 'rites')) { get().toast('استان یا اقدام معتبر نیست', 'warn'); return; }
       const cost: Partial<Record<Res, number>> = a === 'agent' ? { silver: 15 } : { silver: 10, food: 10 };
       const res = { ...g.res };
       for (const [k, v] of Object.entries(cost)) if (res[k as Res] < (v as number)) { sfx('error'); get().toast('منابع کافی نیست', 'warn'); return; }
@@ -336,8 +349,11 @@ export const useStore = create<Store>((set, get) => {
     },
     strategyDone: (id, stars, reward) => {
       const g = get().game;
-      upd({ flags: { ...g.flags, ['strat:' + id]: true }, res: { ...g.res, silver: g.res.silver + reward } });
-      get().toast(`سناریو کامل شد — ${stars} از ۳ ستاره · +${reward} ${RES_FA.silver}`, 'ok');
+      if (g.flags['strat:' + id]) { get().toast('نتیجه‌ی این سناریو پیشتر ثبت شده است', 'info'); return; }
+      const safeStars = Math.max(1, Math.min(3, Math.floor(stars) || 1));
+      const safeReward = Math.max(0, Math.min(10000, Math.floor(reward) || 0));
+      upd({ flags: { ...g.flags, ['strat:' + id]: true }, res: { ...g.res, silver: g.res.silver + safeReward } });
+      get().toast(`سناریو کامل شد — ${safeStars} از ۳ ستاره · +${safeReward} ${RES_FA.silver}`, 'ok');
       checkMissions();
     },
     completeChapter: () => {
@@ -358,7 +374,28 @@ export const useStore = create<Store>((set, get) => {
     load: (slot) => {
       const d = readSave(slot);
       if (!d) return false;
-      set({ game: { ...newGameData(), ...d.game }, hasStarted: true });
+      if (!d || !d.game || typeof d.game !== 'object') return false;
+      const fresh = newGameData();
+      const saved = d.game as Partial<GameData>;
+      const game: GameData = {
+        ...fresh, ...saved,
+        chapter: Math.max(1, Math.min(10, Math.floor(Number(saved.chapter) || 1))),
+        unlocked: Math.max(1, Math.min(10, Math.floor(Number(saved.unlocked) || 1))),
+        completed: Array.isArray(saved.completed) ? saved.completed.filter((n) => Number.isInteger(n) && n >= 1 && n <= 10) : [],
+        flags: saved.flags && typeof saved.flags === 'object' ? saved.flags : {},
+        claimed: Array.isArray(saved.claimed) ? saved.claimed : [],
+        inventory: Array.isArray(saved.inventory) ? saved.inventory : [],
+        res: { ...fresh.res, ...(saved.res || {}) },
+        army: { ...fresh.army, ...(saved.army || {}) },
+        buildings: saved.buildings && typeof saved.buildings === 'object' ? saved.buildings : {},
+        relations: saved.relations && typeof saved.relations === 'object' ? saved.relations : {},
+        loyalty: saved.loyalty && typeof saved.loyalty === 'object' ? saved.loyalty : {},
+        base: saved.base && typeof saved.base === 'object' ? saved.base : {},
+        introSeen: Array.isArray(saved.introSeen) ? saved.introSeen : [],
+        log: Array.isArray(saved.log) ? saved.log : [],
+      };
+      set({ game, hasStarted: true });
+      get().save('auto');
       return true;
     },
   };

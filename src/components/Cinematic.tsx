@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import Backdrop from './Backdrop';
 import { KindTag } from './ui';
 import type { Scene } from '../data/types';
@@ -12,6 +12,7 @@ export default function Cinematic({ scene, onDone, endLabel = 'ادامه' }: { 
   const [shown, setShown] = useState(0);
   const [auto, setAuto] = useState(false);
   const [dir, setDir] = useState(settings.director);
+  const motes = useMemo(() => Array.from({ length: 18 }, (_, n) => ({ left: (n * 53) % 100, duration: 12 + (n % 7) * 2, delay: -((n * 3) % 16), opacity: 0.18 + (n % 4) * 0.08 })), []);
   const line = scene.lines[i];
   const sp = SPEAKERS[line.who] || SPEAKERS.narr;
   const done = shown >= line.text.length;
@@ -57,6 +58,7 @@ export default function Cinematic({ scene, onDone, endLabel = 'ادامه' }: { 
     <div className="absolute inset-0 z-40 bg-black overflow-hidden select-none" onClick={next}>
       <Backdrop loc={scene.loc} tod={scene.tod} />
       <div className="absolute inset-0 pointer-events-none" style={{ background: 'radial-gradient(ellipse at 50% 40%, transparent 40%, rgba(0,0,0,.65) 100%)' }} />
+      {!settings.reduceMotion && <div className="absolute inset-0 pointer-events-none overflow-hidden">{motes.map((m, n) => <span key={n} className="mote" style={{ left: `${m.left}%`, animationDuration: `${m.duration}s`, animationDelay: `${m.delay}s`, opacity: m.opacity }} />)}</div>}
       <div className="absolute inset-x-0 top-0 h-[9vh] bg-black" />
       <div className="absolute inset-x-0 bottom-0 h-[9vh] bg-black" />
       <div className="absolute top-[11vh] right-6 left-6 flex justify-between items-start pointer-events-none">
@@ -77,7 +79,7 @@ export default function Cinematic({ scene, onDone, endLabel = 'ادامه' }: { 
             {(line.face || line.anim) && <p className="md:col-span-2"><b className="text-[#e0b866]">این جمله — </b>حالت چهره: {line.face || '—'} · انیمیشن: {line.anim || '—'}</p>}
           </div>
         )}
-        <div className="glass rounded-xl p-5 md:p-6 cursor-pointer" onClick={next}>
+        <div key={`${scene.id}-line-${i}`} className="glass rounded-xl p-5 md:p-6 cursor-pointer rise-in" onClick={next}>
           <div className="flex items-center justify-between gap-2 mb-2 flex-wrap">
             <span className="font-display text-xl" style={{ color: sp.color }}>{sp.name}</span>
             <KindTag k={line.kind} />

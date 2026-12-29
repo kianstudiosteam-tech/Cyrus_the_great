@@ -93,3 +93,10 @@ body.reduce-motion .mote { display: none; }
 .divider { height: 1px; background: linear-gradient(90deg, transparent, rgba(224,184,102,.7), transparent); }
 
 :focus-visible { outline: 2px solid #ffd980; outline-offset: 2px; }
+
+/* Immersive game surface: prevent accidental text selection/copy menus. */
+#root, #root * { -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
+#root input, #root textarea, #root select, #root [contenteditable="true"] {
+  -webkit-user-select:text; user-select:text; -webkit-touch-callout:default;
+}
+html, body, #root { min-height:100%; overscroll-behavior:none; }

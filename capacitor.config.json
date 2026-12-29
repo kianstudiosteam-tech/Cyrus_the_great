@@ -1,0 +1,8 @@
+{
+  "appId": "co.kianstudios.cyrus",
+  "appName": "کوروش بزرگ",
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "https"
+  }
+}

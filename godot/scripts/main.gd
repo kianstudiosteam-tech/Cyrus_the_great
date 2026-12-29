@@ -7,6 +7,7 @@ const MAP_SIZE := 140.0
 var camera: Camera3D
 var selected_units: Array[CyrusRTSUnit] = []
 var units: Array[CyrusRTSUnit] = []
+var enemy_units: Array[CyrusRTSUnit] = []
 var resources_nodes: Array[CyrusResourceNode] = []
 var npcs: Array[CyrusVillageNPC] = []
 var hud_label: Label
@@ -29,6 +30,7 @@ func _ready() -> void:
 	_build_camera()
 	_build_hud()
 	_spawn_initial_units()
+	_spawn_enemy_patrol()
 	_update_hud()
 
 func _build_world() -> void:
@@ -222,6 +224,18 @@ func _spawn_initial_units() -> void:
 	for i in range(4):
 		_spawn_unit(false, Vector3(-4.0 + float(i) * 2.6, 0, 5.5))
 
+func _spawn_enemy_patrol() -> void:
+	for i in range(6):
+		var enemy := UnitScript.new() as CyrusRTSUnit
+		enemy.is_player = false
+		enemy.is_worker = false
+		add_child(enemy)
+		enemy.position = Vector3(42.0 + float(i % 3) * 2.2, 0, -18.0 + float(i / 3) * 5.0)
+		enemy_units.append(enemy)
+
+func get_player_units() -> Array[CyrusRTSUnit]:
+	return units
+
 func _spawn_unit(worker: bool, at: Vector3, hero: bool = false) -> void:
 	var unit := UnitScript.new() as CyrusRTSUnit
 	unit.is_player = true
@@ -254,10 +268,14 @@ func _update_hud() -> void:
 	if hud_label == null:
 		return
 	var workers := 0
+	var living_enemies := 0
+	for enemy in enemy_units:
+		if is_instance_valid(enemy):
+			living_enemies += 1
 	for unit in units:
 		if unit.is_worker:
 			workers += 1
-	hud_label.text = "کوروش بزرگ | کودکی کوروش | چوب: %d | سنگ: %d | آذوقه: %d | کارگر: %d | نیرو: %d | انتخاب: %d\n%s" % [wood, stone, food, workers, units.size() - workers, selected_units.size(), _mission_text()]
+	hud_label.text = "کوروش بزرگ | کودکی کوروش | چوب: %d | سنگ: %d | آذوقه: %d | کارگر: %d | نیرو: %d | دشمن: %d | انتخاب: %d\n%s" % [wood, stone, food, workers, units.size() - workers, living_enemies, selected_units.size(), _mission_text()]
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
@@ -365,6 +383,21 @@ func _select_box(box: Rect2) -> void:
 
 func _command_selected(screen: Vector2) -> void:
 	if selected_units.is_empty():
+		return
+	var enemy_target: CyrusRTSUnit = null
+	var enemy_screen_distance := 38.0
+	for enemy in enemy_units:
+		if not is_instance_valid(enemy):
+			continue
+		var projected := camera.unproject_position(enemy.global_position + Vector3.UP)
+		var d := projected.distance_to(screen)
+		if d < enemy_screen_distance:
+			enemy_screen_distance = d
+			enemy_target = enemy
+	if enemy_target != null:
+		for unit in selected_units:
+			unit.command_attack(enemy_target)
+		message_label.text = "فرمان درگیری صادر شد."
 		return
 	var point := _ground_point(screen)
 	var closest: CyrusResourceNode = null

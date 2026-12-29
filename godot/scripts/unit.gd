@@ -3,9 +3,13 @@ class_name CyrusRTSUnit
 
 @export var move_speed: float = 4.2
 @export var is_player: bool = true
+@export var is_worker: bool = false
 var destination: Vector3
 var selected := false
 var selection_ring: MeshInstance3D
+var gather_target: Node3D
+var gather_clock := 0.0
+var order := "idle"
 
 func _ready() -> void:
 	destination = global_position
@@ -17,11 +21,11 @@ func _ready() -> void:
 	add_child(collision)
 	var body_mesh := MeshInstance3D.new()
 	var capsule := CapsuleMesh.new()
-	capsule.radius = 0.38
-	capsule.height = 1.55
+	capsule.radius = 0.38 if is_worker else 0.43
+	capsule.height = 1.55 if is_worker else 1.72
 	body_mesh.mesh = capsule
 	var material := StandardMaterial3D.new()
-	material.albedo_color = Color(0.67, 0.43, 0.22) if is_player else Color(0.42, 0.48, 0.55)
+	material.albedo_color = Color(0.75, 0.58, 0.30) if is_worker else (Color(0.67, 0.43, 0.22) if is_player else Color(0.42, 0.48, 0.55))
 	material.roughness = 0.88
 	body_mesh.material_override = material
 	body_mesh.position.y = 0.85
@@ -44,13 +48,49 @@ func set_selected(value: bool) -> void:
 	selection_ring.visible = value
 
 func command_move(point: Vector3) -> void:
+	order = "move"
+	gather_target = null
 	destination = point
 	destination.y = 0.0
 
+func command_gather(target: Node3D) -> void:
+	if not is_worker or target == null:
+		return
+	gather_target = target
+	destination = target.global_position + Vector3(1.3, 0, 0)
+	order = "gather"
+	gather_clock = 0.0
+
 func _physics_process(delta: float) -> void:
+	if order == "gather" and is_instance_valid(gather_target):
+		var distance_to_node := global_position.distance_to(gather_target.global_position)
+		if distance_to_node < 2.2:
+			velocity.x = move_toward(velocity.x, 0.0, move_speed * 5.0 * delta)
+			velocity.z = move_toward(velocity.z, 0.0, move_speed * 5.0 * delta)
+			gather_clock += delta
+			if gather_clock >= 2.5:
+				gather_clock = 0.0
+				if gather_target.has_method("harvest"):
+					var amount: int = gather_target.harvest(10)
+					if amount > 0 and get_parent().has_method("add_resource"):
+						get_parent().add_resource(gather_target.resource_type, amount)
+					else:
+						order = "idle"
+						gather_target = null
+		else:
+			_move_toward_destination(delta)
+	elif order == "move":
+		_move_toward_destination(delta)
+	else:
+		velocity.x = move_toward(velocity.x, 0.0, move_speed * 5.0 * delta)
+		velocity.z = move_toward(velocity.z, 0.0, move_speed * 5.0 * delta)
+	velocity.y = 0.0
+	move_and_slide()
+
+func _move_toward_destination(delta: float) -> void:
 	var offset := destination - global_position
 	offset.y = 0.0
-	if offset.length() > 0.12:
+	if offset.length() > 0.18:
 		var direction := offset.normalized()
 		velocity.x = direction.x * move_speed
 		velocity.z = direction.z * move_speed
@@ -58,5 +98,5 @@ func _physics_process(delta: float) -> void:
 	else:
 		velocity.x = move_toward(velocity.x, 0.0, move_speed * 5.0 * delta)
 		velocity.z = move_toward(velocity.z, 0.0, move_speed * 5.0 * delta)
-	velocity.y = 0.0
-	move_and_slide()
+		if order == "move":
+			order = "idle"

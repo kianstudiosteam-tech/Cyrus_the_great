@@ -21,6 +21,7 @@ var stone := 120
 var food := 150
 var build_mode := ""
 var touch_command_mode := ""
+var command_mode := "move"
 var formation_mode := "line"
 var control_groups: Dictionary = {}
 var touch_pan := Vector2.ZERO
@@ -560,7 +561,7 @@ func _build_hud() -> void:
 	hud_label.add_theme_font_size_override("font_size", 18)
 	top.add_child(hud_label)
 	var help := Label.new()
-	help.text = "انتخاب گروه: کشیدن کادر | حرکت: کلیک راست | دوربین: WASD | خانه: H | سربازخانه: B | دیده‌بانی: K | بازار: M | انبار: G | دیوان: N | شورای قلمروها: O | پیاده: T | کماندار: Y | نگهبان: U | گفت‌وگو: E"
+	help.text = "انتخاب گروه: کشیدن کادر | حرکت: کلیک راست | حمله‌-حرکت: Q | گشت: P | توقف: X | دوربین: WASD | خانه: H | سربازخانه: B | دیده‌بانی: K | بازار: M | انبار: G | دیوان: N | شورای قلمروها: O | پیاده: T | کماندار: Y | نگهبان: U | گفت‌وگو: E"
 	help.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 	help.position.y = -42
 	help.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -869,6 +870,17 @@ func _unhandled_input(event: InputEvent) -> void:
 				_handle_control_group(3)
 			KEY_4:
 				_handle_control_group(4)
+			KEY_Q:
+				command_mode = "attack_move"
+				message_label.text = "حمله‌-حرکت فعال شد؛ مقصد را با کلیک راست تعیین کن."
+			KEY_P:
+				command_mode = "patrol"
+				message_label.text = "گشت فعال شد؛ نقطهٔ گشت را با کلیک راست تعیین کن."
+			KEY_X:
+				for unit in selected_units:
+					unit.command_hold()
+				command_mode = "move"
+				message_label.text = "نیروهای انتخاب‌شده در موقعیت فعلی موضع گرفتند."
 			KEY_F1:
 				formation_mode = "line"
 				message_label.text = "آرایش خطی انتخاب شد."
@@ -973,6 +985,8 @@ func _select_box(box: Rect2) -> void:
 	_update_hud()
 
 func _command_selected(screen: Vector2, requested_mode: String = "") -> void:
+	if requested_mode == "":
+		requested_mode = command_mode
 	if selected_units.is_empty():
 		return
 	var enemy_target: CyrusRTSUnit = null
@@ -1006,11 +1020,15 @@ func _command_selected(screen: Vector2, requested_mode: String = "") -> void:
 		if d < closest_distance:
 			closest_distance = d
 			closest = node
-	if closest != null:
+	if closest != null and requested_mode == "move":
+		var assigned_workers := 0
 		for unit in selected_units:
-			unit.command_gather(closest)
-		message_label.text = "کارگران انتخاب‌شده برای گردآوری %s اعزام شدند." % _resource_name(closest.resource_type)
-		return
+			if unit.is_worker:
+				unit.command_gather(closest)
+				assigned_workers += 1
+		if assigned_workers > 0:
+			message_label.text = "%d کارگر برای گردآوری %s اعزام شدند." % [assigned_workers, _resource_name(closest.resource_type)]
+			return
 	for i in range(selected_units.size()):
 		var offset := Vector3.ZERO
 		var center := float(selected_units.size() - 1) * 0.5
@@ -1021,7 +1039,14 @@ func _command_selected(screen: Vector2, requested_mode: String = "") -> void:
 				offset = Vector3((float(i) - center) * 1.5, 0, abs(float(i) - center) * 1.0)
 			_:
 				offset = Vector3((float(i) - center) * 1.7, 0, 0)
-		selected_units[i].command_move(point + offset)
+		if requested_mode == "attack_move":
+			selected_units[i].command_attack_move(point + offset)
+		elif requested_mode == "patrol":
+			selected_units[i].command_patrol(point + offset)
+		else:
+			selected_units[i].command_move(point + offset)
+	command_mode = "move"
+	message_label.text = "فرمان حمله‌-حرکت صادر شد." if requested_mode == "attack_move" else ("مسیر گشت تعیین شد." if requested_mode == "patrol" else "فرمان حرکت صادر شد.")
 	_update_hud()
 
 func _resource_name(kind: String) -> String:

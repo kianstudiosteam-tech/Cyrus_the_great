@@ -12,6 +12,11 @@ func _run_smoke_test() -> void:
 	assert(world.get("npcs").size() == 5, "Kingdom map should spawn five named city NPCs")
 	assert(world.get("resources_nodes").size() >= 7, "Kingdom map should expose resource nodes")
 	assert(world.call("_mission_text").contains("فصل چهارم"), "Kingdom chapter mission text should be active")
+	assert(world.get("provinces").size() == 3, "Kingdom chapter should provide three abstract territories")
+	world.set("food", 50)
+	world.call("_support_province", 0)
+	assert(world.get("food") == 20, "Province support should spend food")
+	assert(world.get("provinces")[0]["stability"] == 82, "Province support should improve stability")
 
 	world.set("wood", 200)
 	world.set("stone", 200)

@@ -25,7 +25,6 @@ func _ready() -> void:
 	_build_camera()
 	_build_hud()
 	_spawn_initial_units()
-	_spawn_villagers()
 	_update_hud()
 
 func _build_world() -> void:
@@ -217,9 +216,6 @@ func _spawn_initial_units() -> void:
 		_spawn_unit(true, Vector3(cos(TAU * float(i) / 4.0) * 7.0, 0, sin(TAU * float(i) / 4.0) * 7.0))
 	for i in range(4):
 		_spawn_unit(false, Vector3(-4.0 + float(i) * 2.6, 0, 5.5))
-
-func _spawn_villagers() -> void:
-	_spawn_npc("آرتابان", "کشاورز", Vector3(8, 0, -5), ["درود بر تو، جوان. رودخانه زندگی روستای ماست.", "برای آبادانی، مردم به آب و زمین امن نیاز دارند.", "چوب را از جنگل و سنگ را از تپه‌ها گردآوری کن."])
 
 func _spawn_unit(worker: bool, at: Vector3) -> void:
 	var unit := UnitScript.new() as CyrusRTSUnit

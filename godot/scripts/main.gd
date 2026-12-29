@@ -8,6 +8,8 @@ var units: Array[CyrusRTSUnit] = []
 var hud_label: Label
 var camera_speed := 26.0
 var zoom := 34.0
+var drag_origin := Vector2.ZERO
+var drag_active := false
 
 func _ready() -> void:
 	_build_world()
@@ -168,8 +170,18 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN and event.pressed:
 			zoom = min(58.0, zoom + 2.0)
 			camera.size = zoom
-		elif event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
-			_select_at(event.position)
+		elif event.button_index == MOUSE_BUTTON_LEFT:
+			if event.pressed:
+				drag_origin = event.position
+				drag_active = true
+			else:
+				if drag_active:
+					var box := Rect2(drag_origin, event.position - drag_origin).abs()
+					if box.size.length() > 12.0:
+						_select_box(box)
+					else:
+						_select_at(event.position)
+				drag_active = false
 		elif event.button_index == MOUSE_BUTTON_RIGHT and event.pressed:
 			_command_selected(event.position)
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
@@ -206,6 +218,16 @@ func _select_at(screen: Vector2) -> void:
 	if best != null and not selected_units.has(best):
 		selected_units.append(best)
 		best.set_selected(true)
+	_update_hud()
+
+func _select_box(box: Rect2) -> void:
+	if not Input.is_key_pressed(KEY_SHIFT):
+		_clear_selection()
+	for unit in units:
+		var projected := camera.unproject_position(unit.global_position + Vector3.UP)
+		if box.has_point(projected) and not selected_units.has(unit):
+			selected_units.append(unit)
+			unit.set_selected(true)
 	_update_hud()
 
 func _command_selected(screen: Vector2) -> void:

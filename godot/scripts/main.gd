@@ -32,6 +32,7 @@ func _ready() -> void:
 	_build_hud()
 	_spawn_initial_units()
 	_spawn_enemy_patrol()
+	_load_game()
 	_update_hud()
 
 func _build_world() -> void:
@@ -277,6 +278,7 @@ func add_resource(kind: String, amount: int) -> void:
 				message_label.text = "مرحلهٔ دوم کامل شد؛ حالا یک خانهٔ تازه برای مردم بساز."
 		"stone": stone += amount
 		"food": food += amount
+	_save_game()
 	_update_hud()
 
 func _mission_text() -> String:
@@ -336,6 +338,10 @@ func _unhandled_input(event: InputEvent) -> void:
 				message_label.text = "محل ساخت سربازخانه را با کلیک چپ انتخاب کن. هزینه: 100 چوب و 60 سنگ"
 			KEY_T:
 				_train_unit()
+			KEY_F5:
+				_save_game()
+			KEY_F9:
+				_load_game()
 	_update_hud()
 
 func _process(delta: float) -> void:
@@ -477,6 +483,7 @@ func _place_building(point: Vector3) -> void:
 		_add_building(point, Vector3(7.0, 3.6, 6.0), Color(0.48, 0.35, 0.25), "سربازخانه")
 	build_mode = ""
 	message_label.text = "ساختمان ساخته شد."
+	_save_game()
 	_update_hud()
 
 func _train_unit() -> void:
@@ -486,6 +493,7 @@ func _train_unit() -> void:
 	food -= 45
 	_spawn_unit(false, Vector3(camera.position.x + 3.0, 0, camera.position.z + 3.0))
 	message_label.text = "یک نیروی تازه به گروه تو پیوست."
+	_save_game()
 	_update_hud()
 
 func _talk_to_nearest() -> void:
@@ -511,4 +519,40 @@ func _clear_selection() -> void:
 	for unit in selected_units:
 		unit.set_selected(false)
 	selected_units.clear()
+	_update_hud()
+
+func _save_game() -> void:
+	var save := ConfigFile.new()
+	save.set_value("economy", "wood", wood)
+	save.set_value("economy", "stone", stone)
+	save.set_value("economy", "food", food)
+	save.set_value("story", "mission_step", mission_step)
+	save.set_value("story", "wood_gathered", wood_gathered)
+	save.set_value("story", "houses_built", houses_built)
+	save.set_value("story", "talked_to", talked_to)
+	var positions: Array[Vector3] = []
+	for unit in units:
+		if is_instance_valid(unit):
+			positions.append(unit.global_position)
+	save.set_value("army", "player_positions", positions)
+	var error := save.save("user://cyrus_save.cfg")
+	if error == OK:
+		message_label.text = "بازی ذخیره شد."
+
+func _load_game() -> void:
+	var save := ConfigFile.new()
+	var error := save.load("user://cyrus_save.cfg")
+	if error != OK:
+		return
+	wood = int(save.get_value("economy", "wood", wood))
+	stone = int(save.get_value("economy", "stone", stone))
+	food = int(save.get_value("economy", "food", food))
+	mission_step = int(save.get_value("story", "mission_step", mission_step))
+	wood_gathered = int(save.get_value("story", "wood_gathered", wood_gathered))
+	houses_built = int(save.get_value("story", "houses_built", houses_built))
+	talked_to = save.get_value("story", "talked_to", talked_to)
+	var positions: Array = save.get_value("army", "player_positions", [])
+	for i in range(mini(positions.size(), units.size())):
+		if positions[i] is Vector3:
+			units[i].global_position = positions[i]
 	_update_hud()

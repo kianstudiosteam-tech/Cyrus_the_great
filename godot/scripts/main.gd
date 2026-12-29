@@ -29,6 +29,7 @@ var mission_step := 0
 var wood_gathered := 0
 var stone_gathered := 0
 var houses_built := 0
+var watchposts_built := 0
 var units_trained := 0
 var talked_to: Dictionary = {}
 var markets_built := 0
@@ -703,7 +704,7 @@ func _mission_text() -> String:
 		match mission_step:
 			0: return "فصل سوم: با دو نفر از مردم دژ و آبادی گفت‌وگو کن (%d/2)" % talked_to.size()
 			1: return "فصل سوم: ۱۰۰ واحد چوب برای آبادانی گردآوری کن (%d/100)" % wood_gathered
-			2: return "فصل سوم: یک جایگاه دیده‌بانی بساز (%d/1)" % houses_built
+			2: return "فصل سوم: یک جایگاه دیده‌بانی بساز (%d/1)" % watchposts_built
 			_: return "فصل سوم کامل شد؛ آبادی‌ها برای روزهای آینده آماده‌ترند."
 	match mission_step:
 		0: return "مأموریت: با سه نفر از مردم روستا گفت‌وگو کن (%d/3)" % talked_to.size()
@@ -979,6 +980,7 @@ func _place_building(point: Vector3) -> void:
 		wood -= 100
 		stone -= 40
 		_add_building(point, Vector3(5.0, 6.5, 5.0), Color(0.58, 0.45, 0.29), "جایگاه دیده‌بانی")
+		watchposts_built += 1
 		if campaign_chapter == 2 and mission_step == 2:
 			mission_step = 3
 			message_label.text = "مأموریت فصل سوم کامل شد؛ جایگاه دیده‌بانی برپا شد."
@@ -1079,6 +1081,7 @@ func _advance_campaign() -> void:
 	stone_gathered = 0
 	units_trained = 0
 	houses_built = 0
+	watchposts_built = 0
 	talked_to.clear()
 	wood = 160
 	stone = 110
@@ -1097,6 +1100,7 @@ func _save_game(show_message: bool = true) -> void:
 	save.set_value("story", "mission_step", mission_step)
 	save.set_value("story", "wood_gathered", wood_gathered)
 	save.set_value("story", "houses_built", houses_built)
+	save.set_value("story", "watchposts_built", watchposts_built)
 	save.set_value("story", "talked_to", talked_to)
 	save.set_value("city", "markets_built", markets_built)
 	save.set_value("city", "granaries_built", granaries_built)
@@ -1124,6 +1128,7 @@ func _load_game() -> void:
 	stone_gathered = int(save.get_value("story", "stone_gathered", stone_gathered))
 	units_trained = int(save.get_value("story", "units_trained", units_trained))
 	houses_built = int(save.get_value("story", "houses_built", houses_built))
+	watchposts_built = int(save.get_value("story", "watchposts_built", watchposts_built))
 	talked_to = save.get_value("story", "talked_to", talked_to)
 	markets_built = int(save.get_value("city", "markets_built", markets_built))
 	granaries_built = int(save.get_value("city", "granaries_built", granaries_built))

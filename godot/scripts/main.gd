@@ -23,6 +23,7 @@ var build_mode := ""
 var touch_command_mode := ""
 var formation_mode := "line"
 var control_groups: Dictionary = {}
+var touch_pan := Vector2.ZERO
 var mission_step := 0
 var wood_gathered := 0
 var houses_built := 0
@@ -319,6 +320,38 @@ func _build_hud() -> void:
 		message_label.text = "هدف دشمن را لمس کن."
 	)
 	action_bar.add_child(attack_button)
+	var pan_pad := GridContainer.new()
+	pan_pad.columns = 3
+	pan_pad.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	pan_pad.position = Vector2(18, -150)
+	pan_pad.add_theme_constant_override("h_separation", 5)
+	pan_pad.add_theme_constant_override("v_separation", 5)
+	root.add_child(pan_pad)
+	var spacer := Control.new()
+	spacer.custom_minimum_size = Vector2(52, 48)
+	pan_pad.add_child(spacer)
+	_add_pan_button(pan_pad, "▲", Vector2(0, -1))
+	var zoom_in := Button.new()
+	zoom_in.text = "+"
+	zoom_in.custom_minimum_size = Vector2(52, 48)
+	zoom_in.pressed.connect(func(): zoom = max(18.0, zoom - 3.0); camera.size = zoom)
+	pan_pad.add_child(zoom_in)
+	_add_pan_button(pan_pad, "◀", Vector2(-1, 0))
+	_add_pan_button(pan_pad, "▼", Vector2(0, 1))
+	_add_pan_button(pan_pad, "▶", Vector2(1, 0))
+	var zoom_out := Button.new()
+	zoom_out.text = "−"
+	zoom_out.custom_minimum_size = Vector2(52, 48)
+	zoom_out.pressed.connect(func(): zoom = min(66.0, zoom + 3.0); camera.size = zoom)
+	pan_pad.add_child(zoom_out)
+
+func _add_pan_button(parent: GridContainer, caption: String, direction: Vector2) -> void:
+	var button := Button.new()
+	button.text = caption
+	button.custom_minimum_size = Vector2(52, 48)
+	button.button_down.connect(func(): touch_pan = direction)
+	button.button_up.connect(func(): touch_pan = Vector2.ZERO)
+	parent.add_child(button)
 
 func _spawn_initial_units() -> void:
 	_spawn_unit(false, Vector3(2.0, 0, 2.0), true)
@@ -451,7 +484,7 @@ func _process(delta: float) -> void:
 	for i in range(selected_units.size() - 1, -1, -1):
 		if not is_instance_valid(selected_units[i]):
 			selected_units.remove_at(i)
-	var move := Vector3.ZERO
+	var move := Vector3(touch_pan.x, 0, touch_pan.y)
 	if Input.is_key_pressed(KEY_W): move.z -= 1
 	if Input.is_key_pressed(KEY_S): move.z += 1
 	if Input.is_key_pressed(KEY_A): move.x -= 1

@@ -267,7 +267,13 @@ export default function WorldCanvas(props: Props) {
 
     const npcGroups = new Map<string, THREE.Group>();
     const itemGroups = new Map<string, THREE.Group>();
+    const questMarkers = new Map<string, THREE.Group>();
     pois.forEach(({ p, x, z }) => {
+      const marker = new THREE.Group(); marker.position.set(x, 0, z);
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.035, 5, 24), new THREE.MeshBasicMaterial({ color: '#f4ca70' }));
+      ring.rotation.x = Math.PI / 2; ring.position.y = 0.055; marker.add(ring);
+      const pin = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.38, 5), new THREE.MeshBasicMaterial({ color: '#ffe2a0' }));
+      pin.position.y = 2.0; marker.add(pin); scene.add(marker); questMarkers.set(p.id, marker);
       if (p.type === 'npc') {
         const npc = makePerson(false, ['#8b4b37', '#42617b', '#6b7545', '#826a45'][hash(p.id) % 4]);
         npc.position.set(x, 0, z); scene.add(npc); npcGroups.set(p.id, npc);
@@ -331,7 +337,8 @@ export default function WorldCanvas(props: Props) {
       const c = map.getContext('2d'); if (!c) return;
       const w = map.width, h = map.height;
       c.clearRect(0, 0, w, h); c.fillStyle = '#7d8657'; c.fillRect(0, 0, w, h);
-      c.fillStyle = 'rgba(58,116,143,.9)'; c.fillRect(0, h * 0.69, w, h * 0.13);
+      c.strokeStyle = 'rgba(72,133,158,.95)'; c.lineWidth = Math.max(3, w * 0.045); c.lineCap = 'round'; c.beginPath();
+      rp.forEach((v, i) => { const x = (v[0] + WORLD_W / 2) / WORLD_W * w, y = (v[1] + WORLD_D / 2) / WORLD_D * h; if (i === 0) c.moveTo(x, y); else c.lineTo(x, y); }); c.stroke();
       pois.forEach(q => {
         if (q.p.type === 'item' && P.current.done.has(q.p.id)) return;
         c.fillStyle = P.current.quest.has(q.p.id) && !P.current.done.has(q.p.id) ? '#ffd36e' : q.p.type === 'npc' ? '#9ec9ff' : q.p.type === 'item' ? '#f0a35e' : '#eee0bd';
@@ -389,7 +396,18 @@ export default function WorldCanvas(props: Props) {
         if (d < bestD) { bestD = d; best = q.p; }
       });
       if (best !== near) { near = best; P.current.onNear(near); }
-      npcGroups.forEach((g, id) => { g.position.y = Math.sin(now * 0.0015 + hash(id)) * 0.025; g.rotation.y = Math.sin(now * 0.0007 + hash(id)) * 0.12; });
+      npcGroups.forEach((g, id) => {
+        g.position.y = Math.sin(now * 0.0015 + hash(id)) * 0.025;
+        g.rotation.y = Math.sin(now * 0.0007 + hash(id)) * 0.12;
+        const parts = g.userData.limbs as { armL: THREE.Group; armR: THREE.Group };
+        parts.armL.rotation.x = Math.sin(now * 0.001 + hash(id)) * 0.045;
+        parts.armR.rotation.x = -parts.armL.rotation.x;
+      });
+      questMarkers.forEach((g, id) => {
+        const active = P.current.quest.has(id) && !P.current.done.has(id);
+        g.visible = active;
+        if (active) g.children[1].position.y = 1.9 + Math.sin(now * 0.003) * 0.12;
+      });
       itemGroups.forEach((g, id) => {
         if (P.current.done.has(id)) { g.visible = false; return; }
         g.visible = true; g.rotation.y += dt * 0.8; g.position.y = 0.55 + Math.sin(now * 0.002 + hash(id)) * 0.08;

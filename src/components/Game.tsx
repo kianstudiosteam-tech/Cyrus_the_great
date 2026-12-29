@@ -116,7 +116,7 @@ export default function Game() {
   const active = ch.missions.filter((m) => !missionDone(m, game));
   return (
     <div className="absolute inset-0 bg-black overflow-hidden select-none">
-      <WorldCanvas chapter={ch} settings={settings} paused={!!panel || !!dlg} quest={quest} done={done} onNear={setNear} onInteract={interact} dpad={dpad} cyrus={ch.num >= 4} />
+      <WorldCanvas chapter={ch} settings={settings} paused={!!panel || !!dlg || battleOpen} quest={quest} done={done} onNear={setNear} onInteract={interact} dpad={dpad} cyrus={ch.num >= 4} />
 
       {/* top bar */}
       <div className="absolute top-0 inset-x-0 p-3 flex items-start justify-between gap-3 pointer-events-none">

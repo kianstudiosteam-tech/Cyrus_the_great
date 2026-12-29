@@ -155,6 +155,10 @@ export default function WorldCanvas(props: Props) {
       renderer = new THREE.WebGLRenderer({ antialias: false, alpha: false, powerPreference: 'low-power' });
     } catch {
       host.dataset.webgl = 'failed';
+      const fallback = document.createElement('div');
+      fallback.className = 'absolute inset-0 flex items-center justify-center bg-[#17150f] p-8 text-center text-[#f3dfb2]';
+      fallback.textContent = 'مرورگر یا دستگاه شما شتاب‌دهی گرافیکی WebGL را فعال نکرده است. لطفاً در تنظیمات مرورگر، شتاب‌دهی سخت‌افزاری را فعال کنید.';
+      host.appendChild(fallback);
       return;
     }
     host.dataset.webgl = 'ready';

@@ -399,7 +399,7 @@ export default function WorldCanvas(props: Props) {
         if (d < bestD) { bestD = d; best = q.p; }
       });
       if (best !== near) { near = best; P.current.onNear(near); }
-      npcGroups.forEach((g, id) => {
+      npcGroups.forEach((g) => {
         const phase = g.userData.phase as number;
         const homeX = g.userData.homeX as number;
         const homeZ = g.userData.homeZ as number;

@@ -20,6 +20,7 @@ var wood := 180
 var stone := 120
 var food := 150
 var build_mode := ""
+var touch_command_mode := ""
 var mission_step := 0
 var wood_gathered := 0
 var houses_built := 0
@@ -216,6 +217,27 @@ func _build_hud() -> void:
 	message_label.add_theme_font_size_override("font_size", 18)
 	message_label.add_theme_color_override("font_color", Color(1.0, 0.91, 0.69))
 	root.add_child(message_label)
+	var action_bar := HBoxContainer.new()
+	action_bar.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	action_bar.position = Vector2(-390, -112)
+	action_bar.add_theme_constant_override("separation", 10)
+	root.add_child(action_bar)
+	var move_button := Button.new()
+	move_button.text = "فرمان حرکت / جمع‌آوری"
+	move_button.custom_minimum_size = Vector2(185, 58)
+	move_button.pressed.connect(func():
+		touch_command_mode = "move"
+		message_label.text = "نقطهٔ مقصد یا منبع را لمس کن."
+	)
+	action_bar.add_child(move_button)
+	var attack_button := Button.new()
+	attack_button.text = "فرمان حمله"
+	attack_button.custom_minimum_size = Vector2(145, 58)
+	attack_button.pressed.connect(func():
+		touch_command_mode = "attack"
+		message_label.text = "هدف دشمن را لمس کن."
+	)
+	action_bar.add_child(attack_button)
 
 func _spawn_initial_units() -> void:
 	_spawn_unit(false, Vector3(2.0, 0, 2.0), true)
@@ -334,6 +356,10 @@ func _ground_point(screen: Vector2) -> Vector3:
 	return hit if hit != null else Vector3.ZERO
 
 func _select_at(screen: Vector2) -> void:
+	if touch_command_mode != "":
+		_command_selected(screen)
+		touch_command_mode = ""
+		return
 	if build_mode != "":
 		_place_building(_ground_point(screen))
 		return
@@ -395,9 +421,15 @@ func _command_selected(screen: Vector2) -> void:
 			enemy_screen_distance = d
 			enemy_target = enemy
 	if enemy_target != null:
-		for unit in selected_units:
-			unit.command_attack(enemy_target)
-		message_label.text = "فرمان درگیری صادر شد."
+		if touch_command_mode == "move":
+			enemy_target = null
+		else:
+			for unit in selected_units:
+				unit.command_attack(enemy_target)
+			message_label.text = "فرمان درگیری صادر شد."
+			return
+	elif touch_command_mode == "attack":
+		message_label.text = "هدف دشمنی در این نقطه پیدا نشد."
 		return
 	var point := _ground_point(screen)
 	var closest: CyrusResourceNode = null

@@ -408,17 +408,18 @@ export default function WorldCanvas(props: Props) {
         const wander = now * 0.00022 + phase;
         const patrolX = homeX + Math.sin(wander) * 0.24;
         const patrolZ = homeZ + Math.cos(wander * 0.73) * 0.18;
-        const nextX = curious ? player.position.x - (player.position.x - g.position.x) / distanceToPlayer * 1.75 : patrolX;
-        const nextZ = curious ? player.position.z - (player.position.z - g.position.z) / distanceToPlayer * 1.75 : patrolZ;
+        const nextX = distanceToPlayer <= 1.75 ? g.position.x : curious ? player.position.x - (player.position.x - g.position.x) / distanceToPlayer * 1.75 : patrolX;
+        const nextZ = distanceToPlayer <= 1.75 ? g.position.z : curious ? player.position.z - (player.position.z - g.position.z) / distanceToPlayer * 1.75 : patrolZ;
         const moveFactor = Math.min(1, dt * (curious ? 0.75 : 1.8));
         g.position.x += (nextX - g.position.x) * moveFactor;
         g.position.z += (nextZ - g.position.z) * moveFactor;
         g.position.y = Math.sin(now * 0.0015 + phase) * 0.025;
-        g.rotation.y = curious
+        const engaging = distanceToPlayer < 3.2;
+        g.rotation.y = engaging
           ? Math.atan2(player.position.x - g.position.x, player.position.z - g.position.z)
           : Math.atan2(Math.cos(wander) * 0.24, -Math.sin(wander * 0.73) * 0.13);
         const parts = g.userData.limbs as { armL: THREE.Group; armR: THREE.Group };
-        const gesture = curious ? Math.sin(now * 0.003 + phase) * 0.18 : Math.sin(now * 0.001 + phase) * 0.045;
+        const gesture = engaging ? Math.sin(now * 0.003 + phase) * 0.18 : Math.sin(now * 0.001 + phase) * 0.045;
         parts.armL.rotation.x = gesture;
         parts.armR.rotation.x = -gesture;
       });

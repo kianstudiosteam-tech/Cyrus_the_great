@@ -24,6 +24,9 @@ func _run_smoke_test() -> void:
 	world.set("build_mode", "royal_hall")
 	world.call("_place_building", Vector3(0, 0, 0))
 	assert(world.get("royal_halls_built") == 1, "Royal hall should be constructible")
+	assert(world.get("built_structures").size() == 1, "Constructed structures should be recorded for saving")
+	world.call("_load_game")
+	assert(world.get("player_buildings_root").get_child_count() == 1, "Constructed buildings should be recreated after loading")
 	assert(world.get("mission_step") == 3, "Building the royal hall should complete the chapter objective")
 
 	var wood_before: int = world.get("wood")

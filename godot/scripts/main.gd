@@ -551,7 +551,7 @@ func _build_hud() -> void:
 	hud_label.add_theme_font_size_override("font_size", 18)
 	top.add_child(hud_label)
 	var help := Label.new()
-	help.text = "انتخاب گروه: کشیدن کادر | حرکت: کلیک راست | دوربین: WASD | خانه: H | سربازخانه: B | دیده‌بانی: K | پیاده: T | کماندار: Y | نگهبان: U | گفت‌وگو: E"
+	help.text = "انتخاب گروه: کشیدن کادر | حرکت: کلیک راست | دوربین: WASD | خانه: H | سربازخانه: B | دیده‌بانی: K | بازار: M | انبار: G | دیوان: N | پیاده: T | کماندار: Y | نگهبان: U | گفت‌وگو: E"
 	help.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 	help.position.y = -42
 	help.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -646,7 +646,7 @@ func _spawn_enemy_patrol() -> void:
 		enemy.is_worker = false
 		enemy.unit_role = "guard" if i % 3 == 0 else ("archer" if i % 3 == 1 else "infantry")
 		add_child(enemy)
-		enemy.position = Vector3(42.0 + float(i % 4) * 2.2, 0, -22.0 + float(i / 4) * 5.0)
+		enemy.position = Vector3(92.0 + float(i % 4) * 2.2, 0, -76.0 + float(i / 4) * 5.0) if campaign_chapter >= 3 else Vector3(42.0 + float(i % 4) * 2.2, 0, -22.0 + float(i / 4) * 5.0)
 		enemy_units.append(enemy)
 
 func get_player_units() -> Array[CyrusRTSUnit]:
@@ -806,6 +806,16 @@ func _unhandled_input(event: InputEvent) -> void:
 	_update_hud()
 
 func _process(delta: float) -> void:
+	if campaign_chapter >= 3:
+		economy_clock += delta
+		if economy_clock >= 12.0:
+			economy_clock = 0.0
+			wood += markets_built * 6
+			food += granaries_built * 8
+			if food >= 20 and population < 500:
+				food -= 20
+				population += 1
+			_update_hud()
 	for i in range(units.size() - 1, -1, -1):
 		if not is_instance_valid(units[i]):
 			units.remove_at(i)

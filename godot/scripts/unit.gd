@@ -4,6 +4,7 @@ class_name CyrusRTSUnit
 @export var move_speed: float = 4.2
 @export var is_player: bool = true
 @export var is_worker: bool = false
+@export var is_hero: bool = false
 var destination: Vector3
 var selected := false
 var selection_ring: MeshInstance3D
@@ -21,15 +22,31 @@ func _ready() -> void:
 	add_child(collision)
 	var body_mesh := MeshInstance3D.new()
 	var capsule := CapsuleMesh.new()
-	capsule.radius = 0.38 if is_worker else 0.43
-	capsule.height = 1.55 if is_worker else 1.72
+	capsule.radius = 0.30 if is_hero else (0.38 if is_worker else 0.43)
+	capsule.height = 1.15 if is_hero else (1.55 if is_worker else 1.72)
 	body_mesh.mesh = capsule
 	var material := StandardMaterial3D.new()
-	material.albedo_color = Color(0.75, 0.58, 0.30) if is_worker else (Color(0.67, 0.43, 0.22) if is_player else Color(0.42, 0.48, 0.55))
+	material.albedo_color = Color(0.86, 0.72, 0.30) if is_hero else (Color(0.75, 0.58, 0.30) if is_worker else (Color(0.67, 0.43, 0.22) if is_player else Color(0.42, 0.48, 0.55)))
 	material.roughness = 0.88
 	body_mesh.material_override = material
-	body_mesh.position.y = 0.85
+	body_mesh.position.y = 0.62 if is_hero else 0.85
 	add_child(body_mesh)
+	if is_hero:
+		var crown := MeshInstance3D.new()
+		var crown_mesh := SphereMesh.new()
+		crown_mesh.radius = 0.24
+		crown.mesh = crown_mesh
+		var crown_mat := StandardMaterial3D.new()
+		crown_mat.albedo_color = Color(0.95, 0.78, 0.25)
+		crown.material_override = crown_mat
+		crown.position.y = 1.42
+		add_child(crown)
+		var hero_tag := Label3D.new()
+		hero_tag.text = "کوروش"
+		hero_tag.position.y = 1.9
+		hero_tag.font_size = 34
+		hero_tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		add_child(hero_tag)
 	selection_ring = MeshInstance3D.new()
 	var ring := TorusMesh.new()
 	ring.inner_radius = 0.48

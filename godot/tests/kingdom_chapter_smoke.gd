@@ -27,7 +27,17 @@ func _run_smoke_test() -> void:
 	assert(world.get("built_structures").size() == 1, "Constructed structures should be recorded for saving")
 	world.call("_load_game")
 	assert(world.get("player_buildings_root").get_child_count() == 1, "Constructed buildings should be recreated after loading")
-	assert(world.get("mission_step") == 3, "Building the royal hall should complete the chapter objective")
+	assert(world.get("mission_step") == 3, "Building the royal hall should unlock the kingdom battle")
+	assert(world.get("battle_active") == true, "Building the royal hall should start the northern passage battle")
+	assert(world.get("battle_units").size() == 6, "The battle should spawn six dedicated enemy units")
+	var first_battle_enemy = world.get("battle_units")[0]
+	first_battle_enemy.apply_damage(10000.0)
+	assert(world.get("battle_defeated") == 1, "Defeating an enemy should advance the battle objective")
+	for battle_enemy in world.get("battle_units"):
+		if is_instance_valid(battle_enemy):
+			battle_enemy.apply_damage(10000.0)
+	assert(world.get("mission_step") == 4, "Defeating all six enemies should complete the battle objective")
+	assert(world.get("battle_active") == false, "The battle should end after all enemies are defeated")
 
 	var wood_before: int = world.get("wood")
 	world.set("markets_built", 1)

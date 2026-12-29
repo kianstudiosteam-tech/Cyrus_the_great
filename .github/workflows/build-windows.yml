@@ -1,0 +1,46 @@
+name: Build offline Windows installer
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [rebuild/3d-playable-world]
+    paths:
+      - "src/**"
+      - "public/**"
+      - "index.html"
+      - "vite.config.ts"
+      - "src-tauri/**"
+      - ".github/workflows/build-windows.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    env:
+      BUILD_TARGET: native
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+      - name: Install web dependencies
+        run: npm ci
+      - name: Build fully local web bundle
+        run: npm run build
+      - name: Install Tauri CLI
+        run: npm install --no-save @tauri-apps/cli@2
+      - name: Build Windows installer
+        run: npx tauri build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cyrus-the-great-windows-installers
+          path: |
+            src-tauri/target/release/bundle/nsis/*.exe
+            src-tauri/target/release/bundle/msi/*.msi
+          if-no-files-found: error
+          retention-days: 14

@@ -224,9 +224,9 @@ func _physics_process(delta: float) -> void:
 			if nearest != null:
 				attack_target = nearest
 				order = "attack"
-	if order == "attack_move" and not is_instance_valid(attack_target):
+	if order in ["attack_move", "patrol", "hold"] and not is_instance_valid(attack_target):
 		var nearby_enemy: CyrusRTSUnit = null
-		var nearby_distance := 11.0
+		var nearby_distance := attack_range + 1.5 if order == "hold" else 11.0
 		if get_parent().has_method("get_enemy_units"):
 			for candidate in get_parent().get_enemy_units():
 				if is_instance_valid(candidate):
@@ -250,7 +250,7 @@ func _physics_process(delta: float) -> void:
 				attack_target.apply_damage(attack_damage)
 				if not is_instance_valid(attack_target):
 					attack_target = null
-					if order != "attack_move":
+					if order not in ["attack_move", "patrol", "hold"]:
 						order = "idle"
 		velocity.y = 0.0
 		move_and_slide()

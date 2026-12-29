@@ -718,6 +718,9 @@ func _spawn_enemy_patrol() -> void:
 func get_player_units() -> Array[CyrusRTSUnit]:
 	return units
 
+func get_enemy_units() -> Array[CyrusRTSUnit]:
+	return enemy_units
+
 func _spawn_unit(worker: bool, at: Vector3, hero: bool = false, role: String = "infantry") -> void:
 	var unit := UnitScript.new() as CyrusRTSUnit
 	unit.is_player = true

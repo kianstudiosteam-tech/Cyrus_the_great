@@ -30,3 +30,5 @@ jobs:
         run: godot --headless --editor --path godot --quit
       - name: Launch main scene headlessly
         run: godot --headless --path godot --quit-after 5
+      - name: Smoke-test kingdom chapter systems
+        run: godot --headless --path godot --script res://tests/kingdom_chapter_smoke.gd

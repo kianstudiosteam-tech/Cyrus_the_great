@@ -36,5 +36,15 @@ func _run_smoke_test() -> void:
 	assert(world.get("wood") == wood_before + 6, "Market should generate wood each economy cycle")
 	assert(world.get("population") == 121, "Population should grow when food is available")
 
-	print("Kingdom chapter smoke test passed")
+	var test_unit = load("res://scripts/unit.gd").new()
+	world.add_child(test_unit)
+	await process_frame
+	test_unit.command_attack_move(Vector3(12, 0, 8))
+	assert(test_unit.order == "attack_move", "Attack-move command should set the tactical order")
+	test_unit.command_patrol(Vector3(16, 0, 8))
+	assert(test_unit.order == "patrol", "Patrol command should set a two-point patrol order")
+	test_unit.command_hold()
+	assert(test_unit.order == "hold", "Hold command should stop and hold the current position")
+
+	print("Kingdom chapter and army command smoke tests passed")
 	quit(0)

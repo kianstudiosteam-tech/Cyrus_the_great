@@ -1,0 +1,29 @@
+{
+  "title": "کوروش بزرگ",
+  "language": "fa-IR",
+  "chapters": [
+    {"id": 1, "title": "تولد کوروش", "period": "childhood", "mode": "story_exploration", "map": "anšan_homestead", "objectives": ["آشنایی با خانه و خانواده", "شناخت محیط پیرامون"]},
+    {"id": 2, "title": "دوران کودکی کوروش", "period": "childhood", "mode": "story_exploration", "map": "anšan_villages", "objectives": ["گفت‌وگو با مردم", "اکتشاف روستا و طبیعت", "کمک به آبادی"]},
+    {"id": 3, "title": "بازگشت و آشکار شدن هویت", "period": "adolescence", "mode": "story_exploration", "map": "persian_highlands", "objectives": ["آشنایی با روایت‌های هویت کوروش", "تصمیم‌گیری در موقعیت‌های دشوار"]},
+    {"id": 4, "title": "پادشاه انشان", "period": "youth", "mode": "early_rts", "map": "anšan_region", "objectives": ["سامان‌دهی سکونتگاه‌ها", "گفت‌وگو با بزرگان و فرماندهان"]},
+    {"id": 5, "title": "سقوط ماد", "period": "youth", "mode": "campaign_rts", "map": "media_persia_frontier", "objectives": ["مدیریت نیروها", "پیشبرد مأموریت تاریخی با تصمیم‌های بازیکن"]},
+    {"id": 6, "title": "فتح لیدی", "period": "reign", "mode": "campaign_rts", "map": "anatolian_campaign", "objectives": ["مدیریت تدارکات", "پیشبرد نبرد داستانی", "سامان‌دهی منطقه پس از نبرد"]},
+    {"id": 7, "title": "فتح بابل", "period": "reign", "mode": "campaign_rts", "map": "babylon_campaign", "objectives": ["مدیریت ارتش و منابع", "تصمیم‌گیری درباره شهر و مردم"]},
+    {"id": 8, "title": "شاهنشاهی پارس", "period": "reign", "mode": "grand_strategy", "map": "achaemenid_core", "objectives": ["گسترش و مدیریت شهرها", "دیپلماسی و اتحاد", "توسعه اقتصاد و ارتش"]},
+    {"id": 9, "title": "واپسین لشکرکشی‌ها", "period": "late_reign", "mode": "grand_strategy", "map": "eastern_frontiers", "objectives": ["مدیریت مرزها و سرزمین‌ها", "رسیدگی به پیامد تصمیم‌ها"]},
+    {"id": 10, "title": "مرگ کوروش بزرگ", "period": "late_reign", "mode": "story_conclusion", "map": "final_campaign", "objectives": ["پایان روایت زندگی کوروش", "نمایش تفاوت روایت‌های تاریخی درباره مرگ او"]}
+  ],
+  "periods": [
+    {"id": "childhood", "label": "کودکی", "chapters": [1, 2]},
+    {"id": "adolescence", "label": "نوجوانی", "chapters": [3]},
+    {"id": "youth", "label": "جوانی", "chapters": [4, 5]},
+    {"id": "reign", "label": "پادشاهی", "chapters": [6, 7, 8]},
+    {"id": "late_reign", "label": "دوران پایانی", "chapters": [9, 10]}
+  ],
+  "historical_policy": {
+    "distinguish_evidence_from_tradition": true,
+    "avoid_claiming_disputed_events_as_certain": true,
+    "note_uncertainty_about_cyrus_death": true,
+    "label_invented_dialogue_as_fictionalized": true
+  }
+}

@@ -31,6 +31,11 @@ var stone_gathered := 0
 var houses_built := 0
 var units_trained := 0
 var talked_to: Dictionary = {}
+var markets_built := 0
+var granaries_built := 0
+var royal_halls_built := 0
+var population := 120
+var economy_clock := 0.0
 var campaign_button: Button
 
 func _ready() -> void:
@@ -49,8 +54,11 @@ func _build_world() -> void:
 	if campaign_chapter == 1:
 		_build_adolescent_map()
 		return
-	if campaign_chapter >= 2:
+	if campaign_chapter == 2:
 		_build_youth_map()
+		return
+	if campaign_chapter >= 3:
+		_build_kingdom_map()
 		return
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-52, -28, 0)
@@ -446,6 +454,80 @@ func _build_youth_map() -> void:
 	_spawn_npc("سپاکو", "بزرگ آبادی", Vector3(26, 0, 15), ["مردم از تو آبادانی می‌خواهند؛ نه فقط وعده‌های بزرگ.", "اگر چوب و نیروی کار فراهم شود، می‌توانیم جایگاه دیده‌بانی بسازیم."])
 	_spawn_npc("مِهران", "کاروان‌سالار", Vector3(3, 0, -30), ["کاروان‌ها از چند آبادی می‌گذرند و خبرهای تازه می‌آورند.", "راه امن، بازار پررونق و انبار پُر، به هم وابسته‌اند."])
 
+func _build_kingdom_map() -> void:
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-48, -30, 0)
+	sun.light_energy = 1.55
+	add_child(sun)
+	var ground := MeshInstance3D.new()
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(270, 230)
+	ground.mesh = plane
+	var earth := StandardMaterial3D.new()
+	earth.albedo_color = Color("#9b8968")
+	ground.material_override = earth
+	add_child(ground)
+	var body := StaticBody3D.new()
+	var collider := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = Vector3(270, 0.2, 230)
+	collider.shape = shape
+	collider.position.y = -0.12
+	body.add_child(collider)
+	add_child(body)
+	_add_building(Vector3(-12, 0, -8), Vector3(22, 8, 18), Color("#a58a5d"), "کاخ و تالار بارعام")
+	_add_building(Vector3(38, 0, -28), Vector3(18, 5, 14), Color("#98734d"), "بازار بزرگ")
+	_add_building(Vector3(42, 0, 24), Vector3(16, 5, 13), Color("#806044"), "انبار غله")
+	_add_building(Vector3(-62, 0, 36), Vector3(14, 5, 12), Color("#8b704e"), "کارگاه سنگ‌تراشان")
+	_add_building(Vector3(-66, 0, -42), Vector3(13, 5, 11), Color("#8a6748"), "دروازهٔ غربی")
+	var road_mat := StandardMaterial3D.new()
+	road_mat.albedo_color = Color("#c5ad80")
+	for spec in [[Vector3(0, 0.04, 0), Vector3(190, 0.08, 7)], [Vector3(0, 0.04, 48), Vector3(180, 0.08, 6)], [Vector3(0, 0.04, -54), Vector3(180, 0.08, 6)], [Vector3(-82, 0.04, 0), Vector3(6, 0.08, 150)], [Vector3(74, 0.04, 0), Vector3(6, 0.08, 150)]]:
+		var road := MeshInstance3D.new()
+		var road_mesh := BoxMesh.new()
+		road_mesh.size = spec[1]
+		road.mesh = road_mesh
+		road.position = spec[0]
+		road.material_override = road_mat
+		add_child(road)
+	var river := MeshInstance3D.new()
+	var river_mesh := PlaneMesh.new()
+	river_mesh.size = Vector2(18, 210)
+	river.mesh = river_mesh
+	river.position = Vector3(112, 0.035, 0)
+	var water := StandardMaterial3D.new()
+	water.albedo_color = Color("#477c86")
+	river.material_override = water
+	add_child(river)
+	var bridge := MeshInstance3D.new()
+	var bridge_mesh := BoxMesh.new()
+	bridge_mesh.size = Vector3(22, 0.55, 8)
+	bridge.mesh = bridge_mesh
+	bridge.position = Vector3(112, 0.45, 28)
+	bridge.material_override = road_mat
+	add_child(bridge)
+	for i in range(90):
+		var x := float((i * 43) % 250) - 125.0
+		var z := float((i * 67) % 210) - 105.0
+		if (abs(x) < 52.0 and abs(z) < 42.0) or abs(x - 112.0) < 14.0:
+			continue
+		_add_tree_decoration(Vector3(x, 0, z))
+	_add_farmland(Vector3(48, 0.06, 72))
+	_add_farmland(Vector3(-42, 0.06, 74))
+	_add_well(Vector3(22, 0, 18))
+	_spawn_resource("stone", Vector3(-92, 0, -72), 900)
+	_spawn_resource("stone", Vector3(-100, 0, -64), 900)
+	_spawn_resource("stone", Vector3(-88, 0, -58), 900)
+	_spawn_resource("wood", Vector3(-112, 0, 62), 800)
+	_spawn_resource("wood", Vector3(-118, 0, 70), 800)
+	_spawn_resource("food", Vector3(58, 0, 84), 700)
+	_spawn_resource("food", Vector3(68, 0, 88), 700)
+	_spawn_npc("آرتافرن", "سرپرست بازار", Vector3(44, 0, -10), ["بازار با دادوستد زنده می‌ماند؛ راه‌های امن و انبارهای پُر به رونق آن کمک می‌کنند.", "اگر جایگاه بازار را گسترش دهی، بازرگانان بیشتری به شهر می‌آیند."])
+	_spawn_npc("فرَوَرتیش", "دبیر دیوان", Vector3(-26, 0, -18), ["هر فرمان باید روشن و ثبت‌شده باشد؛ ادارهٔ سرزمین تنها با سپاه ممکن نیست.", "برای سامان قلمرو، تالار دیوان و راه‌های ارتباطی لازم است."])
+	_spawn_npc("مَرتیا", "کشاورز دشت", Vector3(50, 0, 62), ["محصول دشت به آب و انبار مناسب وابسته است.", "انبار غله در سال کم‌باران به مردم کمک می‌کند."])
+	_spawn_npc("اَرته‌وَرد", "سنگ‌تراش", Vector3(-76, 0, -30), ["ساختمان‌های بزرگ به سنگ و نیروی ماهر نیاز دارند.", "سنگ مرغوب را در برآمدگی‌های شمال غربی پیدا می‌کنی."])
+	_spawn_npc("بَرزین", "نمایندهٔ آبادی‌ها", Vector3(-56, 0, 52), ["آبادی‌های دورتر می‌خواهند صدایشان در مرکز شنیده شود.", "راه، بازار، انبار و گفت‌وگو پایه‌های پایداری یک سرزمین‌اند."])
+
 func _build_camera() -> void:
 	camera = Camera3D.new()
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
@@ -588,7 +670,7 @@ func add_resource(kind: String, amount: int) -> void:
 			if campaign_chapter == 0 and mission_step == 1 and wood_gathered >= 50:
 				mission_step = 2
 				message_label.text = "مرحلهٔ دوم کامل شد؛ حالا یک خانهٔ تازه برای مردم بساز."
-			if campaign_chapter >= 2 and mission_step == 1 and wood_gathered >= 100:
+			if campaign_chapter == 2 and mission_step == 1 and wood_gathered >= 100:
 				mission_step = 2
 				message_label.text = "چوب کافی فراهم شد؛ حالا جایگاه دیده‌بانی بساز."
 		"stone":
@@ -597,6 +679,9 @@ func add_resource(kind: String, amount: int) -> void:
 			if campaign_chapter == 1 and mission_step == 1 and stone_gathered >= 80:
 				mission_step = 2
 				message_label.text = "سنگ کافی فراهم شد؛ اکنون یک نیروی تازه آموزش بده."
+			if campaign_chapter == 3 and mission_step == 1 and stone_gathered >= 140:
+				mission_step = 2
+				message_label.text = "سنگ کافی فراهم شد؛ اکنون تالار دیوان شاهی را بنا کن."
 		"food": food += amount
 	_save_game(false)
 	_update_hud()
@@ -608,7 +693,13 @@ func _mission_text() -> String:
 			1: return "فصل دوم: ۸۰ واحد سنگ از تپه‌ها گردآوری کن (%d/80)" % stone_gathered
 			2: return "فصل دوم: یک نیروی تازه آموزش بده (%d/1)" % units_trained
 			_: return "فصل دوم کامل شد؛ مسیر آبادی‌ها امن‌تر شده است."
-	if campaign_chapter >= 2:
+	if campaign_chapter == 3:
+		match mission_step:
+			0: return "فصل چهارم: با سه نمایندهٔ شهر گفت‌وگو کن (%d/3)" % talked_to.size()
+			1: return "فصل چهارم: ۱۴۰ واحد سنگ برای ساخت دیوان فراهم کن (%d/140)" % stone_gathered
+			2: return "فصل چهارم: تالار دیوان شاهی را بنا کن (%d/1)" % royal_halls_built
+			_: return "فصل چهارم: مرکز فرمانروایی سامان یافته؛ راه توسعهٔ قلمرو باز است."
+	if campaign_chapter == 2:
 		match mission_step:
 			0: return "فصل سوم: با دو نفر از مردم دژ و آبادی گفت‌وگو کن (%d/2)" % talked_to.size()
 			1: return "فصل سوم: ۱۰۰ واحد چوب برای آبادانی گردآوری کن (%d/100)" % wood_gathered
@@ -624,8 +715,8 @@ func _update_hud() -> void:
 	if hud_label == null:
 		return
 	if campaign_button != null and is_instance_valid(campaign_button):
-		campaign_button.visible = campaign_chapter < 2 and mission_step >= 3
-		campaign_button.text = "ادامهٔ داستان: ورود به جوانی" if campaign_chapter == 1 else "ادامهٔ داستان: ورود به نوجوانی"
+		campaign_button.visible = campaign_chapter < 3 and mission_step >= 3
+		campaign_button.text = "ادامهٔ داستان: ورود به پادشاهی" if campaign_chapter == 2 else ("ادامهٔ داستان: ورود به جوانی" if campaign_chapter == 1 else "ادامهٔ داستان: ورود به نوجوانی")
 	var workers := 0
 	var living_enemies := 0
 	for enemy in enemy_units:
@@ -634,7 +725,9 @@ func _update_hud() -> void:
 	for unit in units:
 		if unit.is_worker:
 			workers += 1
-	hud_label.text = "کوروش بزرگ | %s | چوب: %d | سنگ: %d | آذوقه: %d | کارگر: %d | نیرو: %d | دشمن: %d | انتخاب: %d\\n%s" % ["جوانی کوروش" if campaign_chapter >= 2 else ("نوجوانی کوروش" if campaign_chapter == 1 else "کودکی کوروش"), wood, stone, food, workers, units.size() - workers, living_enemies, selected_units.size(), _mission_text()]
+	var age_label := "پادشاهی کوروش" if campaign_chapter >= 3 else ("جوانی کوروش" if campaign_chapter == 2 else ("نوجوانی کوروش" if campaign_chapter == 1 else "کودکی کوروش"))
+	var city_label := " | جمعیت: %d | بازار: %d | انبار: %d | دیوان: %d" % [population, markets_built, granaries_built, royal_halls_built] if campaign_chapter >= 3 else ""
+	hud_label.text = "کوروش بزرگ | %s | چوب: %d | سنگ: %d | آذوقه: %d | کارگر: %d | نیرو: %d | دشمن: %d | انتخاب: %d%s\\n%s" % [age_label, wood, stone, food, workers, units.size() - workers, living_enemies, selected_units.size(), city_label, _mission_text()]
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
@@ -674,6 +767,15 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_K:
 				build_mode = "watchpost"
 				message_label.text = "محل ساخت جایگاه دیده‌بانی را انتخاب کن. هزینه: 100 چوب و 40 سنگ"
+			KEY_M:
+				build_mode = "market"
+				message_label.text = "محل ساخت بازار را انتخاب کن. هزینه: 120 چوب و 80 سنگ"
+			KEY_G:
+				build_mode = "granary"
+				message_label.text = "محل ساخت انبار غله را انتخاب کن. هزینه: 90 چوب و 50 سنگ"
+			KEY_N:
+				build_mode = "royal_hall"
+				message_label.text = "محل ساخت تالار دیوان شاهی را انتخاب کن. هزینه: 140 چوب و 140 سنگ"
 			KEY_T:
 				_train_unit("infantry")
 			KEY_Y:
@@ -720,7 +822,7 @@ func _process(delta: float) -> void:
 	if Input.is_key_pressed(KEY_D): move.x += 1
 	if move.length() > 0:
 		camera.position += move.normalized() * camera_speed * delta
-	var camera_limit := 100.0 if campaign_chapter >= 2 else (86.0 if campaign_chapter == 1 else 62.0)
+	var camera_limit := 124.0 if campaign_chapter >= 3 else (100.0 if campaign_chapter == 2 else (86.0 if campaign_chapter == 1 else 62.0))
 	camera.position.x = clamp(camera.position.x, -camera_limit, camera_limit)
 	camera.position.z = clamp(camera.position.z, -camera_limit, camera_limit)
 
@@ -753,9 +855,9 @@ func _select_at(screen: Vector2) -> void:
 		message_label.text = best_npc.speak()
 		if not talked_to.has(best_npc.character_name):
 			talked_to[best_npc.character_name] = true
-			if mission_step == 0 and talked_to.size() >= (2 if campaign_chapter >= 1 else 3):
+			if mission_step == 0 and talked_to.size() >= (3 if campaign_chapter == 3 else (2 if campaign_chapter >= 1 else 3)):
 				mission_step = 1
-				message_label.text += "\n" + ("مأموریت تازه: ۸۰ واحد سنگ از تپه‌ها گردآوری کن." if campaign_chapter == 1 else "مأموریت تازه: برای آبادانی روستا ۵۰ واحد چوب گردآوری کن.")
+				message_label.text += "\\n" + ("مأموریت تازه: ۱۴۰ واحد سنگ برای ساخت دیوان فراهم کن." if campaign_chapter == 3 else ("مأموریت تازه: ۱۰۰ واحد چوب برای جایگاه دیده‌بانی گردآوری کن." if campaign_chapter == 2 else ("مأموریت تازه: ۸۰ واحد سنگ از تپه‌ها گردآوری کن." if campaign_chapter == 1 else "مأموریت تازه: برای آبادانی روستا ۵۰ واحد چوب گردآوری کن.")))
 		_save_game(false)
 		_update_hud()
 		return
@@ -866,9 +968,42 @@ func _place_building(point: Vector3) -> void:
 		wood -= 100
 		stone -= 40
 		_add_building(point, Vector3(5.0, 6.5, 5.0), Color(0.58, 0.45, 0.29), "جایگاه دیده‌بانی")
-		if campaign_chapter >= 2 and mission_step == 2:
+		if campaign_chapter == 2 and mission_step == 2:
 			mission_step = 3
 			message_label.text = "مأموریت فصل سوم کامل شد؛ جایگاه دیده‌بانی برپا شد."
+	elif build_mode == "market":
+		if wood < 120 or stone < 80:
+			message_label.text = "برای بازار به 120 چوب و 80 سنگ نیاز داری."
+			return
+		wood -= 120
+		stone -= 80
+		markets_built += 1
+		_add_building(point, Vector3(9, 5, 8), Color("#9b744c"), "بازار")
+	elif build_mode == "granary":
+		if wood < 90 or stone < 50:
+			message_label.text = "برای انبار غله به 90 چوب و 50 سنگ نیاز داری."
+			return
+		wood -= 90
+		stone -= 50
+		granaries_built += 1
+		_add_building(point, Vector3(8, 4, 7), Color("#8a7047"), "انبار غله")
+	elif build_mode == "royal_hall":
+		if campaign_chapter < 3:
+			message_label.text = "این سازه در فصل پادشاهی در دسترس است."
+			return
+		if royal_halls_built > 0:
+			message_label.text = "تالار دیوان شاهی پیش‌تر ساخته شده است."
+			return
+		if wood < 140 or stone < 140:
+			message_label.text = "برای تالار دیوان به 140 چوب و 140 سنگ نیاز داری."
+			return
+		wood -= 140
+		stone -= 140
+		royal_halls_built += 1
+		_add_building(point, Vector3(14, 7, 12), Color("#b39a69"), "تالار دیوان شاهی")
+		if mission_step == 2:
+			mission_step = 3
+			message_label.text = "مأموریت فصل چهارم کامل شد؛ دیوان شاهی برپا شد."
 	build_mode = ""
 	message_label.text = "ساختمان ساخته شد."
 	_save_game()
@@ -920,9 +1055,14 @@ func _clear_selection() -> void:
 	_update_hud()
 
 func _advance_campaign() -> void:
-	if campaign_chapter >= 2 or mission_step < 3:
+	if campaign_chapter >= 3 or mission_step < 3:
 		return
 	campaign_chapter += 1
+	markets_built = 0
+	granaries_built = 0
+	royal_halls_built = 0
+	if campaign_chapter >= 3:
+		population = 120
 	mission_step = 0
 	wood_gathered = 0
 	stone_gathered = 0
@@ -947,6 +1087,10 @@ func _save_game(show_message: bool = true) -> void:
 	save.set_value("story", "wood_gathered", wood_gathered)
 	save.set_value("story", "houses_built", houses_built)
 	save.set_value("story", "talked_to", talked_to)
+	save.set_value("city", "markets_built", markets_built)
+	save.set_value("city", "granaries_built", granaries_built)
+	save.set_value("city", "royal_halls_built", royal_halls_built)
+	save.set_value("city", "population", population)
 	var positions: Array[Vector3] = []
 	for unit in units:
 		if is_instance_valid(unit):
@@ -970,6 +1114,10 @@ func _load_game() -> void:
 	units_trained = int(save.get_value("story", "units_trained", units_trained))
 	houses_built = int(save.get_value("story", "houses_built", houses_built))
 	talked_to = save.get_value("story", "talked_to", talked_to)
+	markets_built = int(save.get_value("city", "markets_built", markets_built))
+	granaries_built = int(save.get_value("city", "granaries_built", granaries_built))
+	royal_halls_built = int(save.get_value("city", "royal_halls_built", royal_halls_built))
+	population = int(save.get_value("city", "population", population))
 	var positions: Array = save.get_value("army", "player_positions", [])
 	for i in range(mini(positions.size(), units.size())):
 		if positions[i] is Vector3:

@@ -462,7 +462,7 @@ func _build_youth_map() -> void:
 	_spawn_npc("سپاکو", "بزرگ آبادی", Vector3(26, 0, 15), ["مردم از تو آبادانی می‌خواهند؛ نه فقط وعده‌های بزرگ.", "اگر چوب و نیروی کار فراهم شود، می‌توانیم جایگاه دیده‌بانی بسازیم."])
 	_spawn_npc("مِهران", "کاروان‌سالار", Vector3(3, 0, -30), ["کاروان‌ها از چند آبادی می‌گذرند و خبرهای تازه می‌آورند.", "راه امن، بازار پررونق و انبار پُر، به هم وابسته‌اند."])
 
-# Kingdom chapter map and its city economy are validated by the headless smoke test.
+# Kingdom chapter map, city economy and province council are covered by headless smoke tests.
 func _build_kingdom_map() -> void:
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-48, -30, 0)

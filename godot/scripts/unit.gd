@@ -11,8 +11,14 @@ var selection_ring: MeshInstance3D
 var gather_target: Node3D
 var gather_clock := 0.0
 var order := "idle"
+@export var max_health := 100.0
+var health := 100.0
+var attack_target: CyrusRTSUnit
+var attack_clock := 0.0
+var ai_clock := 0.0
 
 func _ready() -> void:
+	health = max_health
 	destination = global_position
 	var collision := CollisionShape3D.new()
 	var shape := CapsuleShape3D.new()
@@ -65,10 +71,18 @@ func set_selected(value: bool) -> void:
 	selection_ring.visible = value
 
 func command_move(point: Vector3) -> void:
+	attack_target = null
 	order = "move"
 	gather_target = null
 	destination = point
 	destination.y = 0.0
+
+func command_attack(target: CyrusRTSUnit) -> void:
+	if target == null or target.is_player == is_player:
+		return
+	attack_target = target
+	gather_target = null
+	order = "attack"
 
 func command_gather(target: Node3D) -> void:
 	if not is_worker or target == null:
@@ -79,6 +93,41 @@ func command_gather(target: Node3D) -> void:
 	gather_clock = 0.0
 
 func _physics_process(delta: float) -> void:
+	if not is_player and is_instance_valid(attack_target) == false:
+		ai_clock += delta
+		if ai_clock >= 1.0:
+			ai_clock = 0.0
+			var nearest: CyrusRTSUnit = null
+			var nearest_distance := 1000.0
+			if get_parent().has_method("get_player_units"):
+				for candidate in get_parent().get_player_units():
+					if is_instance_valid(candidate):
+						var d := global_position.distance_to(candidate.global_position)
+						if d < nearest_distance:
+							nearest_distance = d
+							nearest = candidate
+			if nearest != null:
+				attack_target = nearest
+				order = "attack"
+	if is_instance_valid(attack_target):
+		var combat_distance := global_position.distance_to(attack_target.global_position)
+		if combat_distance > 2.8:
+			destination = attack_target.global_position
+			_move_toward_destination(delta)
+		else:
+			velocity.x = move_toward(velocity.x, 0.0, move_speed * 5.0 * delta)
+			velocity.z = move_toward(velocity.z, 0.0, move_speed * 5.0 * delta)
+			attack_clock += delta
+			if attack_clock >= 1.15:
+				attack_clock = 0.0
+				attack_target.health -= 8.0
+				if attack_target.health <= 0.0:
+					attack_target.queue_free()
+					attack_target = null
+					order = "idle"
+		velocity.y = 0.0
+		move_and_slide()
+		return
 	if order == "gather" and is_instance_valid(gather_target):
 		var distance_to_node := global_position.distance_to(gather_target.global_position)
 		if distance_to_node < 2.2:

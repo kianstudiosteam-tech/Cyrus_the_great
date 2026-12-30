@@ -52,6 +52,8 @@ var governance_list: VBoxContainer
 var treasury := 80
 var governance_cycle := 0
 const GOVERNOR_CANDIDATES: Array[String] = ["آرتافرن", "فرَوَرتیش", "مَرتیا", "اَرته‌وَرد", "بَرزین"]
+const GOVERNOR_SKILLS: Dictionary = {"آرتافرن": 3, "فرَوَرتیش": 2, "مَرتیا": 1, "اَرته‌وَرد": 2, "بَرزین": 0}
+const PROVINCE_POLICIES: Array[String] = ["balanced", "development", "revenue", "relief"]
 var diplomacy: Array = [
 	{"name": "ماد", "relation": 78, "trade": false, "pact": false, "alliance": false},
 	{"name": "لیدیه", "relation": 42, "trade": false, "pact": false, "alliance": false},
@@ -922,6 +924,8 @@ func _ensure_governance_data() -> void:
 		p["petition_pending"] = bool(p.get("petition_pending", false))
 		p["petition_kind"] = str(p.get("petition_kind", ""))
 		p["petition_clock"] = int(p.get("petition_clock", 0))
+		p["policy"] = str(p.get("policy", "balanced"))
+		if not PROVINCE_POLICIES.has(p["policy"]): p["policy"] = "balanced"
 		provinces[i] = p
 
 func _refresh_governance_panel() -> void:
@@ -933,7 +937,9 @@ func _refresh_governance_panel() -> void:
 		var p: Dictionary = provinces[i]
 		var section := VBoxContainer.new()
 		var info := Label.new()
-		info.text = "%s | والی: %s | رضایت: %d | ناآرامی: %d | مالیات: %d%%" % [p.get("name", "قلمرو"), p.get("governor", "بدون والی"), int(p.get("satisfaction", 0)), int(p.get("unrest", 0)), int(p.get("tax_rate", 10))]
+		var governor_name := str(p.get("governor", "بدون والی"))
+		var skill := int(GOVERNOR_SKILLS.get(governor_name, 0))
+		info.text = "%s | والی: %s (کارآمدی %d/3) | رضایت: %d | ناآرامی: %d | مالیات: %d%%" % [p.get("name", "قلمرو"), governor_name, skill, int(p.get("satisfaction", 0)), int(p.get("unrest", 0)), int(p.get("tax_rate", 10))]
 		section.add_child(info)
 		var row := HBoxContainer.new()
 		var appoint := Button.new()
@@ -950,6 +956,10 @@ func _refresh_governance_panel() -> void:
 		raise.pressed.connect(func(): _change_tax(idx, 5))
 		row.add_child(raise)
 		section.add_child(row)
+		var policy_button := Button.new()
+		policy_button.text = "سیاست: " + _province_policy_name(str(p.get("policy", "balanced"))) + " | تغییر سیاست"
+		policy_button.pressed.connect(func(): _cycle_province_policy(idx))
+		section.add_child(policy_button)
 		var petition := Label.new()
 		petition.text = ("دادخواست: " + ("کمبود آذوقه" if str(p.get("petition_kind", "")) == "food" else "مرمت راه‌ها")) if bool(p.get("petition_pending", false)) else "دادخواست تازه‌ای در انتظار نیست."
 		section.add_child(petition)
@@ -966,6 +976,24 @@ func _refresh_governance_panel() -> void:
 		answer.add_child(no)
 		section.add_child(answer)
 		governance_list.add_child(section)
+
+func _province_policy_name(policy: String) -> String:
+	match policy:
+		"development": return "آبادانی"
+		"revenue": return "درآمدزایی"
+		"relief": return "آسایش مردم"
+		_: return "متعادل"
+
+func _cycle_province_policy(index: int) -> void:
+	if index < 0 or index >= provinces.size(): return
+	var p: Dictionary = provinces[index]
+	var current := PROVINCE_POLICIES.find(str(p.get("policy", "balanced")))
+	p["policy"] = PROVINCE_POLICIES[(current + 1) % PROVINCE_POLICIES.size()]
+	provinces[index] = p
+	message_label.text = "سیاست ادارهٔ %s به «%s» تغییر کرد." % [p.get("name", "قلمرو"), _province_policy_name(str(p["policy"]))]
+	_save_game(false)
+	_refresh_governance_panel()
+	_update_hud()
 
 func _appoint_governor(index: int) -> void:
 	if index < 0 or index >= provinces.size(): return
@@ -1022,7 +1050,24 @@ func _governance_tick() -> void:
 	for i in range(provinces.size()):
 		var p: Dictionary = provinces[i]
 		var tax := int(p.get("tax_rate", 10))
-		treasury += int(tax / 5)
+		var skill := int(GOVERNOR_SKILLS.get(str(p.get("governor", "")), 0))
+		var base_income := maxi(0, int(tax / 5) + skill - 1)
+		var policy := str(p.get("policy", "balanced"))
+		match policy:
+			"development":
+				treasury += maxi(0, base_income - 1)
+				p["prosperity"] = mini(100, int(p.get("prosperity", 50)) + 2)
+				p["satisfaction"] = mini(100, int(p.get("satisfaction", 50)) + 1)
+			"revenue":
+				treasury += base_income + 2
+				p["satisfaction"] = maxi(0, int(p.get("satisfaction", 50)) - 2)
+				p["unrest"] = mini(100, int(p.get("unrest", 0)) + 2)
+			"relief":
+				treasury += maxi(0, base_income - 2)
+				p["satisfaction"] = mini(100, int(p.get("satisfaction", 50)) + 2)
+				p["unrest"] = maxi(0, int(p.get("unrest", 0)) - 2)
+		_:
+			treasury += base_income
 		if tax >= 20:
 			p["satisfaction"] = maxi(0, int(p.get("satisfaction", 50)) - 2)
 			p["unrest"] = mini(100, int(p.get("unrest", 0)) + 3)

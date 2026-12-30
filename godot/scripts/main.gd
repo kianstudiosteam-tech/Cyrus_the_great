@@ -45,6 +45,13 @@ var provinces: Array = [
 ]
 var province_panel: PanelContainer
 var province_list: VBoxContainer
+var diplomacy_panel: PanelContainer
+var diplomacy_list: VBoxContainer
+var diplomacy: Array = [
+	{"name": "ماد", "relation": 78, "trade": false, "pact": false, "alliance": false},
+	{"name": "لیدیه", "relation": 42, "trade": false, "pact": false, "alliance": false},
+	{"name": "بابل", "relation": 55, "trade": false, "pact": false, "alliance": false}
+]
 var campaign_button: Button
 var player_buildings_root: Node3D
 var built_structures: Array[Dictionary] = []
@@ -615,7 +622,7 @@ func _build_hud() -> void:
 	hud_label.add_theme_font_size_override("font_size", 18)
 	top.add_child(hud_label)
 	var help := Label.new()
-	help.text = "انتخاب گروه: کشیدن کادر | حرکت: کلیک راست | حمله‌-حرکت: Q | گشت: P | توقف: X | دوربین: WASD | خانه: H | سربازخانه: B | دیده‌بانی: K | بازار: M | انبار: G | دیوان: N | شورای قلمروها: O | پیاده: T | کماندار: Y | نگهبان: U | گفت‌وگو: E"
+	help.text = "انتخاب گروه: کشیدن کادر | حرکت: کلیک راست | حمله‌-حرکت: Q | گشت: P | توقف: X | دوربین: WASD | خانه: H | سربازخانه: B | دیده‌بانی: K | بازار: M | انبار: G | دیوان: N | شورای قلمروها: O | دیپلماسی: D | پیاده: T | کماندار: Y | نگهبان: U | گفت‌وگو: E"
 	help.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 	help.position.y = -42
 	help.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -699,6 +706,127 @@ func _build_hud() -> void:
 	close_provinces.pressed.connect(func(): province_panel.visible = false)
 	province_box.add_child(close_provinces)
 	_refresh_province_panel()
+	diplomacy_panel = PanelContainer.new()
+	diplomacy_panel.position = Vector2(390, 105)
+	diplomacy_panel.custom_minimum_size = Vector2(590, 430)
+	diplomacy_panel.visible = false
+	root.add_child(diplomacy_panel)
+	var diplomacy_box := VBoxContainer.new()
+	diplomacy_panel.add_child(diplomacy_box)
+	var diplomacy_title := Label.new()
+	diplomacy_title.text = "دیوان روابط خارجی | پیمان‌ها و بازرگانی"
+	diplomacy_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	diplomacy_title.add_theme_font_size_override("font_size", 22)
+	diplomacy_box.add_child(diplomacy_title)
+	var diplomacy_note := Label.new()
+	diplomacy_note.text = "تصمیم‌های این بخش، سازوکار راهبردیِ بازی هستند؛ نه بازسازی قطعی پیمان‌های تاریخی."
+	diplomacy_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	diplomacy_box.add_child(diplomacy_note)
+	diplomacy_list = VBoxContainer.new()
+	diplomacy_box.add_child(diplomacy_list)
+	var close_diplomacy := Button.new()
+	close_diplomacy.text = "بستن دیوان روابط"
+	close_diplomacy.pressed.connect(func(): diplomacy_panel.visible = false)
+	diplomacy_box.add_child(close_diplomacy)
+	_refresh_diplomacy_panel()
+
+func _refresh_diplomacy_panel() -> void:
+	if diplomacy_list == null:
+		return
+	for child in diplomacy_list.get_children():
+		child.queue_free()
+	for i in range(diplomacy.size()):
+		var state: Dictionary = diplomacy[i]
+		var section := VBoxContainer.new()
+		var status := Label.new()
+		var relation_text := "متحد" if bool(state.get("alliance", false)) else ("پیمان عدم تعرض" if bool(state.get("pact", false)) else ("رابطهٔ تجاری" if bool(state.get("trade", false)) else "بدون پیمان"))
+		status.text = "%s | رابطه: %d/100 | %s" % [state.get("name", "دربار"), int(state.get("relation", 0)), relation_text]
+		section.add_child(status)
+		var actions := HBoxContainer.new()
+		var trade_button := Button.new()
+		trade_button.text = "پیشنهاد تجارت (۴۰ چوب)"
+		trade_button.disabled = bool(state.get("trade", false))
+		var trade_index := i
+		trade_button.pressed.connect(func(): _diplomacy_trade(trade_index))
+		actions.add_child(trade_button)
+		var pact_button := Button.new()
+		pact_button.text = "عدم تعرض (۳۵ آذوقه)"
+		pact_button.disabled = bool(state.get("pact", false))
+		var pact_index := i
+		pact_button.pressed.connect(func(): _diplomacy_pact(pact_index))
+		actions.add_child(pact_button)
+		var alliance_button := Button.new()
+		alliance_button.text = "پیشنهاد اتحاد (۷۰ آذوقه، ۵۰ سنگ)"
+		alliance_button.disabled = bool(state.get("alliance", false)) or int(state.get("relation", 0)) < 70
+		var alliance_index := i
+		alliance_button.pressed.connect(func(): _diplomacy_alliance(alliance_index))
+		actions.add_child(alliance_button)
+		section.add_child(actions)
+		diplomacy_list.add_child(section)
+
+func _apply_diplomacy_change(index: int, relation_delta: int, stability_delta: int, prosperity_delta: int) -> void:
+	var state: Dictionary = diplomacy[index]
+	state["relation"] = clampi(int(state.get("relation", 0)) + relation_delta, 0, 100)
+	diplomacy[index] = state
+	for province_index in range(provinces.size()):
+		var province: Dictionary = provinces[province_index]
+		if String(province.get("name", "")) == String(state.get("name", "")):
+			province["stability"] = clampi(int(province.get("stability", 0)) + stability_delta, 0, 100)
+			province["prosperity"] = clampi(int(province.get("prosperity", 0)) + prosperity_delta, 0, 100)
+			provinces[province_index] = province
+	_save_game(false)
+	_refresh_diplomacy_panel()
+	_refresh_province_panel()
+	_update_hud()
+
+func _diplomacy_trade(index: int) -> void:
+	if campaign_chapter < 3 or index < 0 or index >= diplomacy.size():
+		return
+	var state: Dictionary = diplomacy[index]
+	if bool(state.get("trade", false)):
+		return
+	if wood < 40:
+		message_label.text = "برای پیشنهاد بازرگانی به ۴۰ چوب نیاز داری."
+		return
+	wood -= 40
+	state["trade"] = true
+	diplomacy[index] = state
+	_apply_diplomacy_change(index, 12, 0, 8)
+	message_label.text = "راه بازرگانی با %s گشوده شد؛ رابطه و رونق بهتر شد." % state.get("name", "آن دربار")
+
+func _diplomacy_pact(index: int) -> void:
+	if campaign_chapter < 3 or index < 0 or index >= diplomacy.size():
+		return
+	var state: Dictionary = diplomacy[index]
+	if bool(state.get("pact", false)):
+		return
+	if food < 35:
+		message_label.text = "برای فرستادن هیئت و پیشکش پیمان به ۳۵ آذوقه نیاز داری."
+		return
+	food -= 35
+	state["pact"] = true
+	diplomacy[index] = state
+	_apply_diplomacy_change(index, 15, 10, 0)
+	message_label.text = "پیمان عدم تعرض با %s پذیرفته شد." % state.get("name", "آن دربار")
+
+func _diplomacy_alliance(index: int) -> void:
+	if campaign_chapter < 3 or index < 0 or index >= diplomacy.size():
+		return
+	var state: Dictionary = diplomacy[index]
+	if bool(state.get("alliance", false)):
+		return
+	if int(state.get("relation", 0)) < 70:
+		message_label.text = "برای پیشنهاد اتحاد، رابطه باید دست‌کم به ۷۰ برسد."
+		return
+	if food < 70 or stone < 50:
+		message_label.text = "اتحاد به ۷۰ آذوقه و ۵۰ سنگ برای هیئت و تدارکات نیاز دارد."
+		return
+	food -= 70
+	stone -= 50
+	state["alliance"] = true
+	diplomacy[index] = state
+	_apply_diplomacy_change(index, 10, 15, 5)
+	message_label.text = "اتحاد سیاسی با %s برقرار شد؛ این تصمیم در وضعیت قلمرو اثر گذاشت." % state.get("name", "آن دربار")
 
 func _refresh_province_panel() -> void:
 	if province_list == null:
@@ -995,6 +1123,12 @@ func _unhandled_input(event: InputEvent) -> void:
 					_refresh_province_panel()
 				else:
 					message_label.text = "شورای قلمروها در فصل پادشاهی فعال می‌شود."
+			KEY_D:
+				if campaign_chapter >= 3:
+					diplomacy_panel.visible = not diplomacy_panel.visible
+					_refresh_diplomacy_panel()
+				else:
+					message_label.text = "دیوان روابط خارجی در فصل پادشاهی فعال می‌شود."
 			KEY_T:
 				_train_unit("infantry")
 			KEY_Y:
@@ -1363,6 +1497,7 @@ func _save_game(show_message: bool = true) -> void:
 	save.set_value("battle", "convoy_health", convoy_health)
 	save.set_value("battle", "convoy_active", convoy_active)
 	save.set_value("empire", "provinces", provinces)
+	save.set_value("diplomacy", "states", diplomacy)
 	var positions: Array[Vector3] = []
 	for unit in units:
 		if is_instance_valid(unit):
@@ -1410,7 +1545,9 @@ func _load_game() -> void:
 		var remaining_in_wave := KINGDOM_BATTLE_WAVES[battle_wave - 1] - (battle_defeated - _battle_wave_start_total())
 		_spawn_kingdom_battle_units(maxi(0, remaining_in_wave))
 	provinces = save.get_value("empire", "provinces", provinces)
+	diplomacy = save.get_value("diplomacy", "states", diplomacy)
 	_refresh_province_panel()
+	_refresh_diplomacy_panel()
 	var positions: Array = save.get_value("army", "player_positions", [])
 	for i in range(mini(positions.size(), units.size())):
 		if positions[i] is Vector3:

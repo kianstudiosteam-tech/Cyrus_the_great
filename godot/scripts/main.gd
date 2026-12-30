@@ -16,6 +16,9 @@ var ambient_trade_runs := 0
 var ambient_harvests := 0
 var ambient_patrol_rounds := 0
 var ambient_behavior_clock := 0.0
+var social_interaction_clock := 0.0
+var social_interaction_count := 0
+var social_pair_cooldowns: Dictionary = {}
 var hud_label: Label
 var message_label: Label
 var camera_speed := 30.0
@@ -770,6 +773,56 @@ func _spawn_ambient_actor(kind: String, start: Vector3, route: Array[Vector3], s
 	actor.behavior_changed.connect(_on_ambient_behavior_changed)
 	add_child(actor)
 	ambient_city_actors.append(actor)
+
+func _city_social_lines(actor_kind: String, npc_role: String) -> Array[String]:
+	if actor_kind == "caravan":
+		return ["راه بازرگانی امروز آرام است؛ بازار به رونق افتاده.", "بار تازه‌ای آورده‌ایم؛ امیدواریم دادوستد به سود مردم باشد."]
+	if actor_kind == "farmer":
+		if current_weather in ["rain", "storm", "snow"]:
+			return ["امیدوارم باران به کشتزارها سود برساند و راه‌ها هموار بماند.", "برای برداشت خوب، هم به آب نیاز داریم و هم به انبار امن."]
+		return ["اگر انبارها به‌موقع پر شوند، زمستان آسوده‌تری خواهیم داشت.", "محصول امسال را با همسایه‌ها تقسیم می‌کنیم؛ شهر با همکاری آباد می‌شود."]
+	return ["راه‌های شهر را زیر نظر داریم تا مردم با آسودگی رفت‌وآمد کنند.", "آرامش بازار و آبادی‌ها برای همهٔ ما اهمیت دارد."]
+
+func _try_city_social_interaction() -> void:
+	if npcs.is_empty() or ambient_city_actors.is_empty():
+		return
+	var now := Time.get_ticks_msec()
+	for actor in ambient_city_actors:
+		if not is_instance_valid(actor):
+			continue
+		var nearest_npc: CyrusVillageNPC
+		var nearest_distance := 9.0
+		for npc in npcs:
+			if not is_instance_valid(npc):
+				continue
+			var distance := Vector2(actor.global_position.x - npc.global_position.x, actor.global_position.z - npc.global_position.z).length()
+			if distance < nearest_distance:
+				nearest_distance = distance
+				nearest_npc = npc
+		if nearest_npc == null:
+			continue
+		var pair_key := "%d:%d" % [actor.get_instance_id(), nearest_npc.get_instance_id()]
+		if int(social_pair_cooldowns.get(pair_key, 0)) > now:
+			continue
+		var lines := _city_social_lines(str(actor.actor_kind), nearest_npc.role)
+		var line_index := posmod(social_interaction_count, lines.size())
+		var citizen_line: String = lines[line_index]
+		var reply := "سپاس؛ گفت‌وگو و همکاری، شهر را استوارتر می‌کند."
+		if nearest_npc.role == "سرپرست بازار":
+			reply = "بازار با راه امن و دادوستد منصفانه رونق می‌گیرد."
+		elif nearest_npc.role == "کشاورز دشت":
+			reply = "آبادی دشت و رسیدگی به انبارها به سود همهٔ مردم است."
+		elif nearest_npc.role == "دبیر دیوان":
+			reply = "سخن مردم را می‌نویسم تا در تصمیم‌های دیوان شنیده شود."
+		actor.call("show_social_dialogue", citizen_line)
+		nearest_npc.show_social_dialogue(reply)
+		social_pair_cooldowns[pair_key] = now + 18000
+		social_interaction_count += 1
+		if message_label != null:
+			message_label.text = "%s با %s، %s گفت‌وگو کرد." % [str(actor.actor_kind) == "caravan" ? "کاروانی" : ("کشاورزی" if str(actor.actor_kind) == "farmer" else "نگهبانی"), nearest_npc.character_name, citizen_line]
+		_update_hud()
+		_save_game(false)
+		return
 
 func _on_ambient_behavior_changed(kind: String, state: String) -> void:
 	if kind == "guard" and state == "alert" and message_label != null:
@@ -1623,7 +1676,7 @@ func _update_hud() -> void:
 			workers += 1
 	var age_label := "پادشاهی کوروش" if campaign_chapter >= 3 else ("جوانی کوروش" if campaign_chapter == 2 else ("نوجوانی کوروش" if campaign_chapter == 1 else "کودکی کوروش"))
 	var season_label := " | فصل: %s | هوا: %s" % [SEASON_NAMES[season_index], WEATHER_NAMES.get(current_weather, "آفتابی")] if campaign_chapter >= 3 else ""
-	var city_label := " | جمعیت: %d | بازار: %d | انبار: %d | دیوان: %d | خزانه: %d | کاروان: %d | برداشت: %d" % [population, markets_built, granaries_built, royal_halls_built, treasury, ambient_trade_runs, ambient_harvests] if campaign_chapter >= 3 else ""
+	var city_label := " | جمعیت: %d | بازار: %d | انبار: %d | دیوان: %d | خزانه: %d | کاروان: %d | برداشت: %d | گفت‌وگو: %d" % [population, markets_built, granaries_built, royal_halls_built, treasury, ambient_trade_runs, ambient_harvests, social_interaction_count] if campaign_chapter >= 3 else ""
 	var convoy_label := " | سلامت کاروان: %d%%" % convoy_health if battle_active else ""
 	hud_label.text = "کوروش بزرگ | %s%s | چوب: %d | سنگ: %d | آذوقه: %d | کارگر: %d | نیرو: %d | دشمن: %d | انتخاب: %d%s%s\\n%s" % [age_label, season_label, wood, stone, food, workers, units.size() - workers, living_enemies, selected_units.size(), city_label, convoy_label, _mission_text()]
 
@@ -1898,6 +1951,10 @@ func _process(delta: float) -> void:
 		if ambient_behavior_clock >= 0.5:
 			ambient_behavior_clock = 0.0
 			_update_ambient_city_behaviors()
+		social_interaction_clock += delta
+		if social_interaction_clock >= 2.5:
+			social_interaction_clock = 0.0
+			_try_city_social_interaction()
 		day_night_elapsed += delta
 		if day_night_elapsed >= 0.35:
 			day_night_elapsed = 0.0
@@ -2328,6 +2385,7 @@ func _save_game(show_message: bool = true) -> void:
 	save.set_value("city", "ambient_trade_runs", ambient_trade_runs)
 	save.set_value("city", "ambient_harvests", ambient_harvests)
 	save.set_value("city", "ambient_patrol_rounds", ambient_patrol_rounds)
+	save.set_value("city", "social_interaction_count", social_interaction_count)
 	save.set_value("climate", "season_index", season_index)
 	save.set_value("climate", "season_progress", season_progress)
 	save.set_value("climate", "weather_index", weather_index)
@@ -2376,6 +2434,7 @@ func _load_game() -> void:
 	ambient_trade_runs = int(save.get_value("city", "ambient_trade_runs", ambient_trade_runs))
 	ambient_harvests = int(save.get_value("city", "ambient_harvests", ambient_harvests))
 	ambient_patrol_rounds = int(save.get_value("city", "ambient_patrol_rounds", ambient_patrol_rounds))
+	social_interaction_count = int(save.get_value("city", "social_interaction_count", social_interaction_count))
 	season_index = clampi(int(save.get_value("climate", "season_index", season_index)), 0, SEASON_NAMES.size() - 1)
 	season_progress = clampi(int(save.get_value("climate", "season_progress", season_progress)), 0, 3)
 	weather_index = maxi(0, int(save.get_value("climate", "weather_index", weather_index)))

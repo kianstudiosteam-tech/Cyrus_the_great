@@ -259,6 +259,28 @@ func _run_smoke_test() -> void:
 	_expect(world.get("weather_index") == 1, "Weather cycle position should persist after loading")
 	_expect(world.get("current_weather") == "rain", "Current weather should persist after loading")
 
+
+	# Diplomatic delegations arrive at the capital with attendants and symbolic gifts.
+	var delegations = world.get("delegation_system")
+	_expect(delegations != null, "Kingdom capital should create the delegation arrival scene")
+	_expect(delegations.get("delegates").size() == 3, "Three neighboring delegations should arrive")
+	_expect(delegations.get("arrival_stage") == "travelling", "Delegations should begin on the road")
+	delegations.call("_process", 60.0)
+	_expect(delegations.get("arrival_stage") == "awaiting_welcome", "Delegations should reach the audience hall and await reception")
+	var treasury_before_reception: int = world.get("treasury")
+	var relation_before_reception: int = world.get("diplomacy")[0]["relation"]
+	world.call("_welcome_delegations")
+	_expect(world.get("delegation_welcomed"), "Reception key should complete the welcome ceremony")
+	_expect(world.get("treasury") == treasury_before_reception + 24, "Symbolic gifts should provide the one-time treasury reward")
+	_expect(world.get("diplomacy")[0]["relation"] == mini(100, relation_before_reception + 4), "Reception should modestly improve court relations")
+	world.call("_welcome_delegations")
+	_expect(world.get("treasury") == treasury_before_reception + 24, "Repeated reception input must not duplicate the gift reward")
+	world.call("_save_game", false)
+	world.set("delegation_welcomed", false)
+	world.call("_load_game")
+	_expect(world.get("delegation_welcomed"), "Delegation reception status should persist after loading")
+	_expect(delegations.get("arrival_stage") == "completed", "Loading should restore the completed ceremony state")
+
 	# Historically inspired seasonal celebrations and persistent festival visuals.
 	world.call("_start_city_festival", "nowruz")
 	_expect(world.get("festival_id") == "nowruz", "The spring celebration should be identified as Nowruz")

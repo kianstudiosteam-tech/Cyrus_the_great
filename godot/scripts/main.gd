@@ -2271,6 +2271,10 @@ func _start_eastern_escort_challenge() -> void:
 	if eastern_escort_completed or eastern_escort_active:
 		message_label.text = "این مأموریت قبلاً پایان یافته یا اکنون در جریان است."
 		return
+	for previous_raider in battle_units:
+		if is_instance_valid(previous_raider):
+			previous_raider.queue_free()
+	battle_units.clear()
 	eastern_escort_active = true
 	eastern_escort_health = 100
 	eastern_escort_wave = 1

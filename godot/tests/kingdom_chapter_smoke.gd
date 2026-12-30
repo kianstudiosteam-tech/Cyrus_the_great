@@ -264,6 +264,13 @@ func _run_smoke_test() -> void:
 	_expect(world.get("festival_id") == "nowruz", "The spring celebration should be identified as Nowruz")
 	_expect(world.get("message_label").text.contains("محل بحث"), "Nowruz announcement should disclose historical uncertainty")
 	_expect(world.get("festival_root").get_child_count() >= 25, "Festival plaza should contain banners, stalls, lights and townspeople")
+	_expect(world.get("festival_procession").size() == 6, "A six-person ceremonial procession should appear during the festival")
+	var procession_first: Node3D = world.get("festival_procession")[0]["root"]
+	var procession_start: Vector3 = procession_first.position
+	world.call("_update_festival_animations", 1.0)
+	_expect(procession_first.position.distance_to(procession_start) > 0.01, "The ceremonial procession should visibly move along the plaza route")
+	_expect(world.get("festival_banner_nodes").size() == 4, "Festival banners should be available for gentle wind animation")
+	_expect(world.get("festival_lights").size() == 4, "Festival lanterns should have animated light sources")
 	var festival_count_before_save: int = world.get("festival_count")
 	world.call("_save_game", false)
 	world.set("festival_id", "")

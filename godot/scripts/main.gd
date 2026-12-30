@@ -54,6 +54,9 @@ var battle_defeated := 0
 const KINGDOM_BATTLE_WAVES: Array[int] = [4, 5, 6]
 const KINGDOM_BATTLE_TOTAL := 15
 var battle_wave := 1
+var convoy_health := 100
+var convoy_active := false
+var convoy_marker: Node3D
 
 func _ready() -> void:
 	var saved := ConfigFile.new()
@@ -777,7 +780,48 @@ func _start_kingdom_battle() -> void:
 	battle_active = true
 	battle_defeated = 0
 	battle_wave = 1
+	convoy_health = 100
+	convoy_active = true
+	_create_convoy_marker()
 	_spawn_kingdom_battle_units(KINGDOM_BATTLE_WAVES[0])
+	_save_game(false)
+	_update_hud()
+
+func _create_convoy_marker() -> void:
+	if is_instance_valid(convoy_marker):
+		convoy_marker.queue_free()
+	convoy_marker = Node3D.new()
+	convoy_marker.name = "NorthernPassageConvoy"
+	convoy_marker.position = Vector3(112, 0, 28)
+	add_child(convoy_marker)
+	var cart := MeshInstance3D.new()
+	var cart_mesh := BoxMesh.new()
+	cart_mesh.size = Vector3(4.0, 1.5, 2.4)
+	cart.mesh = cart_mesh
+	cart.position.y = 1.0
+	var cart_mat := StandardMaterial3D.new()
+	cart_mat.albedo_color = Color("#8b6038")
+	cart.material_override = cart_mat
+	convoy_marker.add_child(cart)
+	var cargo := MeshInstance3D.new()
+	var cargo_mesh := BoxMesh.new()
+	cargo_mesh.size = Vector3(2.2, 1.1, 1.7)
+	cargo.mesh = cargo_mesh
+	cargo.position = Vector3(0, 2.0, 0)
+	var cargo_mat := StandardMaterial3D.new()
+	cargo_mat.albedo_color = Color("#c0a36a")
+	cargo.material_override = cargo_mat
+	convoy_marker.add_child(cargo)
+
+func damage_convoy(amount: int) -> void:
+	if not convoy_active or not battle_active:
+		return
+	convoy_health = maxi(0, convoy_health - maxi(0, amount))
+	if convoy_health <= 0:
+		convoy_active = false
+		battle_active = false
+		mission_step = 5
+		message_label.text = "کاروان از گذرگاه عبور نکرد؛ مأموریت دفاعی شکست خورد. می‌توانی از ذخیرهٔ پیشین دوباره تلاش کنی."
 	_save_game(false)
 	_update_hud()
 
@@ -789,6 +833,7 @@ func _spawn_kingdom_battle_units(amount: int) -> void:
 		add_child(enemy)
 		enemy.position = Vector3(88.0 + float(i % 3) * 3.0, 0, -4.0 + float(i / 3) * 5.0)
 		enemy.defeated.connect(_on_kingdom_battle_unit_defeated)
+		enemy.set_siege_objective(Vector3(112, 0, 28))
 		battle_units.append(enemy)
 		enemy_units.append(enemy)
 
@@ -805,10 +850,12 @@ func _on_kingdom_battle_unit_defeated(_unit: CyrusRTSUnit) -> void:
 	var wave_end := _battle_wave_start_total() + KINGDOM_BATTLE_WAVES[battle_wave - 1]
 	if battle_defeated >= KINGDOM_BATTLE_TOTAL:
 		battle_active = false
+		convoy_active = false
 		mission_step = 4
-		message_label.text = "گذرگاه شمالی امن شد؛ هر سه موج عقب رانده شدند و شهر نفسی آسوده کشید."
+		message_label.text = "کاروان سالم از گذرگاه گذشت؛ هر سه موج عقب رانده شدند و مأموریت دفاعی با موفقیت پایان یافت."
 	elif battle_defeated >= wave_end:
 		battle_wave += 1
+		battle_units.clear()
 		message_label.text = "موج %d از راه رسید؛ دیده‌بانان نیروهای تازه‌ای را در گذرگاه گزارش می‌کنند!" % battle_wave
 		_spawn_kingdom_battle_units(KINGDOM_BATTLE_WAVES[battle_wave - 1])
 	_save_game(false)
@@ -890,7 +937,8 @@ func _update_hud() -> void:
 			workers += 1
 	var age_label := "پادشاهی کوروش" if campaign_chapter >= 3 else ("جوانی کوروش" if campaign_chapter == 2 else ("نوجوانی کوروش" if campaign_chapter == 1 else "کودکی کوروش"))
 	var city_label := " | جمعیت: %d | بازار: %d | انبار: %d | دیوان: %d" % [population, markets_built, granaries_built, royal_halls_built] if campaign_chapter >= 3 else ""
-	hud_label.text = "کوروش بزرگ | %s | چوب: %d | سنگ: %d | آذوقه: %d | کارگر: %d | نیرو: %d | دشمن: %d | انتخاب: %d%s\\n%s" % [age_label, wood, stone, food, workers, units.size() - workers, living_enemies, selected_units.size(), city_label, _mission_text()]
+	var convoy_label := " | سلامت کاروان: %d%%" % convoy_health if battle_active else ""
+	hud_label.text = "کوروش بزرگ | %s | چوب: %d | سنگ: %d | آذوقه: %d | کارگر: %d | نیرو: %d | دشمن: %d | انتخاب: %d%s\\n%s" % [age_label, wood, stone, food, workers, units.size() - workers, living_enemies, selected_units.size(), city_label + convoy_label, _mission_text()]
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
@@ -1310,6 +1358,8 @@ func _save_game(show_message: bool = true) -> void:
 	save.set_value("battle", "active", battle_active)
 	save.set_value("battle", "defeated", battle_defeated)
 	save.set_value("battle", "wave", battle_wave)
+	save.set_value("battle", "convoy_health", convoy_health)
+	save.set_value("battle", "convoy_active", convoy_active)
 	save.set_value("empire", "provinces", provinces)
 	var positions: Array[Vector3] = []
 	for unit in units:
@@ -1344,6 +1394,12 @@ func _load_game() -> void:
 	battle_active = bool(save.get_value("battle", "active", false))
 	battle_defeated = int(save.get_value("battle", "defeated", 0))
 	battle_wave = clampi(int(save.get_value("battle", "wave", 1)), 1, KINGDOM_BATTLE_WAVES.size())
+	convoy_health = clampi(int(save.get_value("battle", "convoy_health", 100)), 0, 100)
+	convoy_active = bool(save.get_value("battle", "convoy_active", battle_active))
+	if battle_active and not is_instance_valid(convoy_marker):
+		_create_convoy_marker()
+	elif not battle_active and is_instance_valid(convoy_marker):
+		convoy_marker.queue_free()
 	for battle_unit in battle_units:
 		if is_instance_valid(battle_unit):
 			battle_unit.queue_free()

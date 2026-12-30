@@ -12,6 +12,9 @@ var enemy_units: Array[CyrusRTSUnit] = []
 var resources_nodes: Array[CyrusResourceNode] = []
 var npcs: Array[CyrusVillageNPC] = []
 var ambient_city_actors: Array[Node3D] = []
+var ambient_trade_runs := 0
+var ambient_harvests := 0
+var ambient_patrol_rounds := 0
 var hud_label: Label
 var message_label: Label
 var camera_speed := 30.0
@@ -760,8 +763,28 @@ func _spawn_ambient_actor(kind: String, start: Vector3, route: Array[Vector3], s
 	actor.route_points = route
 	actor.move_speed = speed
 	actor.position = start
+	actor.work_completed.connect(_on_ambient_work_completed)
 	add_child(actor)
 	ambient_city_actors.append(actor)
+
+func _on_ambient_work_completed(kind: String) -> void:
+	match kind:
+		"caravan":
+			ambient_trade_runs += 1
+			wood += 4
+			food += 2
+			treasury += 1
+			if message_label != null:
+				message_label.text = "یک کاروان به بازار رسید؛ چوب، آذوقه و درآمد خزانه افزایش یافت."
+		"farmer":
+			ambient_harvests += 1
+			food += 5
+			if message_label != null:
+				message_label.text = "برداشت تازهٔ کشاورزان به انبار آذوقه رسید."
+		"guard":
+			ambient_patrol_rounds += 1
+	_update_hud()
+	_save_game(false)
 
 func _build_kingdom_ambience() -> void:
 	# Small, inexpensive chimney smoke plumes around the palace and workshops.
@@ -1578,7 +1601,7 @@ func _update_hud() -> void:
 			workers += 1
 	var age_label := "پادشاهی کوروش" if campaign_chapter >= 3 else ("جوانی کوروش" if campaign_chapter == 2 else ("نوجوانی کوروش" if campaign_chapter == 1 else "کودکی کوروش"))
 	var season_label := " | فصل: %s | هوا: %s" % [SEASON_NAMES[season_index], WEATHER_NAMES.get(current_weather, "آفتابی")] if campaign_chapter >= 3 else ""
-	var city_label := " | جمعیت: %d | بازار: %d | انبار: %d | دیوان: %d | خزانه: %d" % [population, markets_built, granaries_built, royal_halls_built, treasury] if campaign_chapter >= 3 else ""
+	var city_label := " | جمعیت: %d | بازار: %d | انبار: %d | دیوان: %d | خزانه: %d | کاروان: %d | برداشت: %d" % [population, markets_built, granaries_built, royal_halls_built, treasury, ambient_trade_runs, ambient_harvests] if campaign_chapter >= 3 else ""
 	var convoy_label := " | سلامت کاروان: %d%%" % convoy_health if battle_active else ""
 	hud_label.text = "کوروش بزرگ | %s%s | چوب: %d | سنگ: %d | آذوقه: %d | کارگر: %d | نیرو: %d | دشمن: %d | انتخاب: %d%s%s\\n%s" % [age_label, season_label, wood, stone, food, workers, units.size() - workers, living_enemies, selected_units.size(), city_label, convoy_label, _mission_text()]
 
@@ -2275,6 +2298,9 @@ func _save_game(show_message: bool = true) -> void:
 	save.set_value("city", "royal_halls_built", royal_halls_built)
 	save.set_value("city", "population", population)
 	save.set_value("city", "built_structures", built_structures)
+	save.set_value("city", "ambient_trade_runs", ambient_trade_runs)
+	save.set_value("city", "ambient_harvests", ambient_harvests)
+	save.set_value("city", "ambient_patrol_rounds", ambient_patrol_rounds)
 	save.set_value("climate", "season_index", season_index)
 	save.set_value("climate", "season_progress", season_progress)
 	save.set_value("climate", "weather_index", weather_index)
@@ -2320,6 +2346,9 @@ func _load_game() -> void:
 	royal_halls_built = int(save.get_value("city", "royal_halls_built", royal_halls_built))
 	population = int(save.get_value("city", "population", population))
 	built_structures = save.get_value("city", "built_structures", [])
+	ambient_trade_runs = int(save.get_value("city", "ambient_trade_runs", ambient_trade_runs))
+	ambient_harvests = int(save.get_value("city", "ambient_harvests", ambient_harvests))
+	ambient_patrol_rounds = int(save.get_value("city", "ambient_patrol_rounds", ambient_patrol_rounds))
 	season_index = clampi(int(save.get_value("climate", "season_index", season_index)), 0, SEASON_NAMES.size() - 1)
 	season_progress = clampi(int(save.get_value("climate", "season_progress", season_progress)), 0, 3)
 	weather_index = maxi(0, int(save.get_value("climate", "weather_index", weather_index)))

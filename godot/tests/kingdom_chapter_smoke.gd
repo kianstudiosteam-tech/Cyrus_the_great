@@ -87,6 +87,15 @@ func _test_ending_sequence() -> void:
 
 
 func _test_chapter_five(world: Node) -> void:
+	var chapter_file := FileAccess.open("res://data/chapter_five.fa.json", FileAccess.READ)
+	_expect(chapter_file != null, "Chapter five historical brief should exist")
+	if chapter_file != null:
+		var chapter_data: Variant = JSON.parse_string(chapter_file.get_as_text())
+		_expect(chapter_data is Dictionary, "Chapter five historical brief should parse as JSON")
+		if chapter_data is Dictionary:
+			_expect(int(chapter_data.get("chapter", 0)) == 5, "Eastern frontier brief should identify chapter five")
+			_expect(str(chapter_data.get("historical_evidence", "")) == "probable", "Eastern expansion should retain its qualified historical confidence")
+			_expect(str(chapter_data.get("map_note", "")).contains("نقشهٔ جغرافیایی دقیق"), "Chapter five map should be labelled as an artistic reconstruction")
 	var previous_npc_count := world.get("npcs").size()
 	var previous_resource_count := world.get("resources_nodes").size()
 	world.set("campaign_chapter", 4)

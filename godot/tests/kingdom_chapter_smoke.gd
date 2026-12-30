@@ -35,10 +35,13 @@ func _test_historical_timeline() -> void:
 	var babylon: Dictionary = {}
 	var death: Dictionary = {}
 	for milestone in milestones:
-		match str(milestone.get("id", "")):
-			"ionian_cities": ionian = milestone
-			"babylon": babylon = milestone
-			"cyrus_death": death = milestone
+		var milestone_id := str(milestone.get("id", ""))
+		if milestone_id == "ionian_cities":
+			ionian = milestone
+		elif milestone_id == "babylon":
+			babylon = milestone
+		elif milestone_id == "cyrus_death":
+			death = milestone
 	_expect(str(ionian.get("historical_note", "")).contains("سرزمین اصلی یونان"), "Ionian milestone should distinguish coastal Greek cities from mainland Greece")
 	_expect(str(babylon.get("date_label", "")).contains("۵۳۹"), "Babylon milestone should retain the documented 539 BCE date")
 	_expect(str(death.get("date_label", "")).contains("۵۳۰"), "Cyrus death milestone should use the approximate 530 BCE date")

@@ -3,6 +3,7 @@ extends Node3D
 const UnitScript = preload("res://scripts/unit.gd")
 const ResourceScript = preload("res://scripts/resource_node.gd")
 const NPCScript = preload("res://scripts/village_npc.gd")
+const AmbientActorScript = preload("res://scripts/ambient_actor.gd")
 const MAP_SIZE := 140.0
 var camera: Camera3D
 var selected_units: Array[CyrusRTSUnit] = []
@@ -10,6 +11,7 @@ var units: Array[CyrusRTSUnit] = []
 var enemy_units: Array[CyrusRTSUnit] = []
 var resources_nodes: Array[CyrusResourceNode] = []
 var npcs: Array[CyrusVillageNPC] = []
+var ambient_city_actors: Array[Node3D] = []
 var hud_label: Label
 var message_label: Label
 var camera_speed := 30.0
@@ -709,8 +711,57 @@ void fragment() {
 	_spawn_npc("مَرتیا", "کشاورز دشت", Vector3(50, 0, 62), ["محصول دشت به آب و انبار مناسب وابسته است.", "انبار غله در سال کم‌باران به مردم کمک می‌کند."])
 	_spawn_npc("اَرته‌وَرد", "سنگ‌تراش", Vector3(-76, 0, -30), ["ساختمان‌های بزرگ به سنگ و نیروی ماهر نیاز دارند.", "سنگ مرغوب را در برآمدگی‌های شمال غربی پیدا می‌کنی."])
 	_spawn_npc("بَرزین", "نمایندهٔ آبادی‌ها", Vector3(-56, 0, 52), ["آبادی‌های دورتر می‌خواهند صدایشان در مرکز شنیده شود.", "راه، بازار، انبار و گفت‌وگو پایه‌های پایداری یک سرزمین‌اند."])
+	_assign_kingdom_npc_routes()
+	_spawn_city_ambient_life()
 	_build_kingdom_ambience()
 
+
+
+func _assign_kingdom_npc_routes() -> void:
+	var routes: Array[Array] = [
+		[Vector3(44, 0, -10), Vector3(31, 0, -8), Vector3(24, 0, 5), Vector3(40, 0, 12)],
+		[Vector3(-26, 0, -18), Vector3(-12, 0, -20), Vector3(-4, 0, -8), Vector3(-18, 0, 2)],
+		[Vector3(50, 0, 62), Vector3(48, 0, 70), Vector3(58, 0, 78), Vector3(65, 0, 68)],
+		[Vector3(-76, 0, -30), Vector3(-64, 0, -20), Vector3(-58, 0, -32), Vector3(-70, 0, -42)],
+		[Vector3(-56, 0, 52), Vector3(-40, 0, 48), Vector3(-32, 0, 36), Vector3(-48, 0, 28)]
+	]
+	for i in range(mini(npcs.size(), routes.size())):
+		npcs[i].set_daily_route(routes[i], 1.7 if i == 2 else 2.1)
+
+func _spawn_city_ambient_life() -> void:
+	# Two small caravans circulate along the main trade roads.
+	_spawn_ambient_actor("caravan", Vector3(-94, 0, -54), [
+		Vector3(-94, 0, -54), Vector3(-42, 0, -54), Vector3(18, 0, -54), Vector3(80, 0, -54), Vector3(80, 0, -46), Vector3(18, 0, -46), Vector3(-42, 0, -46), Vector3(-94, 0, -46)
+	], 3.2)
+	_spawn_ambient_actor("caravan", Vector3(82, 0, 48), [
+		Vector3(82, 0, 48), Vector3(36, 0, 48), Vector3(-30, 0, 48), Vector3(-76, 0, 48), Vector3(-76, 0, 54), Vector3(-30, 0, 54), Vector3(36, 0, 54), Vector3(82, 0, 54)
+	], 2.6)
+	# Farmers walk short loops around the cultivated plots.
+	_spawn_ambient_actor("farmer", Vector3(42, 0, 72), [
+		Vector3(42, 0, 72), Vector3(52, 0, 76), Vector3(61, 0, 70), Vector3(52, 0, 64)
+	], 1.35)
+	_spawn_ambient_actor("farmer", Vector3(-48, 0, 72), [
+		Vector3(-48, 0, 72), Vector3(-36, 0, 76), Vector3(-30, 0, 68), Vector3(-42, 0, 64)
+	], 1.25)
+	# Three city guards patrol the gates and main squares.
+	_spawn_ambient_actor("guard", Vector3(-72, 0, -48), [
+		Vector3(-72, 0, -48), Vector3(-72, 0, -18), Vector3(-56, 0, -18), Vector3(-56, 0, -48)
+	], 2.25)
+	_spawn_ambient_actor("guard", Vector3(76, 0, -24), [
+		Vector3(76, 0, -24), Vector3(76, 0, 12), Vector3(58, 0, 12), Vector3(58, 0, -24)
+	], 2.15)
+	_spawn_ambient_actor("guard", Vector3(4, 0, 40), [
+		Vector3(4, 0, 40), Vector3(4, 0, 18), Vector3(-24, 0, 18), Vector3(-24, 0, 40)
+	], 2.0)
+
+func _spawn_ambient_actor(kind: String, start: Vector3, route: Array[Vector3], speed: float) -> void:
+	var actor := AmbientActorScript.new() as CyrusAmbientCityActor
+	actor.actor_kind = kind
+	actor.route_points = route
+	actor.move_speed = speed
+	actor.position = start
+	add_child(actor)
+	ambient_city_actors.append(actor)
 
 func _build_kingdom_ambience() -> void:
 	# Small, inexpensive chimney smoke plumes around the palace and workshops.

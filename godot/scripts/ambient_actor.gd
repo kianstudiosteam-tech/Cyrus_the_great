@@ -2,6 +2,7 @@ extends Node3D
 class_name CyrusAmbientCityActor
 
 signal work_completed(actor_kind: String)
+signal behavior_changed(actor_kind: String, new_state: String)
 
 @export_enum("caravan", "farmer", "guard") var actor_kind := "farmer"
 var route_points: Array[Vector3] = []
@@ -9,6 +10,14 @@ var move_speed := 2.0
 var route_index := 0
 var pause_clock := 0.0
 var body_visual: MeshInstance3D
+var body_material: StandardMaterial3D
+var weather_state := "clear"
+var market_position := Vector3(38, 0, -50)
+var shelter_position := Vector3.ZERO
+var threat_positions: Array[Vector3] = []
+var behavior_state := "working"
+var market_stop_latched := false
+var market_pause_remaining := 0.0
 
 func _ready() -> void:
 	if actor_kind == "caravan":
@@ -23,7 +32,7 @@ func _build_person() -> void:
 	body_mesh.height = 1.35
 	body_visual.mesh = body_mesh
 	body_visual.position.y = 0.68
-	var body_material := StandardMaterial3D.new()
+	body_material = StandardMaterial3D.new()
 	body_material.albedo_color = Color("#596b72") if actor_kind == "guard" else Color("#9a7548")
 	body_visual.material_override = body_material
 	add_child(body_visual)
@@ -81,9 +90,72 @@ func _build_caravan() -> void:
 	cargo.material_override = cargo_material
 	add_child(cargo)
 
+func configure_environment(weather: String, market_at: Vector3, shelter_at: Vector3, threats: Array[Vector3]) -> void:
+	weather_state = weather
+	market_position = market_at
+	shelter_position = shelter_at
+	threat_positions = threats.duplicate()
+
+func _set_behavior_state(next_state: String) -> void:
+	if behavior_state == next_state:
+		return
+	behavior_state = next_state
+	behavior_changed.emit(actor_kind, behavior_state)
+	if body_material != null and actor_kind == "guard":
+		body_material.albedo_color = Color("#bd7540") if behavior_state == "alert" else Color("#596b72")
+
+func _move_toward_point(target: Vector3, delta: float) -> bool:
+	var offset := target - global_position
+	offset.y = 0.0
+	if offset.length() < 1.0:
+		return true
+	var direction := offset.normalized()
+	global_position += direction * move_speed * delta
+	rotation.y = atan2(direction.x, direction.z)
+	return false
+
+func _nearest_threat() -> Vector3:
+	var nearest := Vector3.ZERO
+	var nearest_distance := 18.0
+	for threat in threat_positions:
+		var distance := Vector2(threat.x - global_position.x, threat.z - global_position.z).length()
+		if distance < nearest_distance:
+			nearest_distance = distance
+			nearest = threat
+	return nearest
+
 func _process(delta: float) -> void:
 	if route_points.size() < 2:
 		return
+	if actor_kind == "farmer" and weather_state in ["rain", "storm", "snow"] and shelter_position != Vector3.ZERO:
+		if _move_toward_point(shelter_position, delta):
+			_set_behavior_state("sheltered")
+		else:
+			_set_behavior_state("seeking_shelter")
+		return
+	if actor_kind == "guard":
+		var threat := _nearest_threat()
+		if threat != Vector3.ZERO:
+			_set_behavior_state("alert")
+			var direction := threat - global_position
+			direction.y = 0.0
+			if direction.length() > 0.1:
+				rotation.y = atan2(direction.x, direction.z)
+			return
+		_set_behavior_state("working")
+	if actor_kind == "caravan":
+		var market_distance := Vector2(market_position.x - global_position.x, market_position.z - global_position.z).length()
+		if market_distance <= 8.0 and not market_stop_latched:
+			market_stop_latched = true
+			market_pause_remaining = 2.8
+			_set_behavior_state("at_market")
+		if market_distance > 11.0:
+			market_stop_latched = false
+		if market_pause_remaining > 0.0:
+			market_pause_remaining = maxf(0.0, market_pause_remaining - delta)
+			if market_pause_remaining == 0.0:
+				_set_behavior_state("working")
+			return
 	if pause_clock > 0.0:
 		pause_clock -= delta
 		return

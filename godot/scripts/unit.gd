@@ -245,7 +245,10 @@ func _physics_process(delta: float) -> void:
 				if siege_clock >= 2.5:
 					siege_clock = 0.0
 					if get_parent().has_method("damage_convoy"):
-						get_parent().damage_convoy(8)
+						var convoy_damage := 8
+						if get_parent().has_method("get_convoy_damage"):
+							convoy_damage = get_parent().get_convoy_damage()
+						get_parent().damage_convoy(convoy_damage)
 			velocity.y = 0.0
 			move_and_slide()
 			return

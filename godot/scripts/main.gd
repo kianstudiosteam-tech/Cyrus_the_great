@@ -51,6 +51,18 @@ var governance_panel: PanelContainer
 var governance_list: VBoxContainer
 var treasury := 80
 var governance_cycle := 0
+var active_empire_event: Dictionary = {}
+var empire_event_cooldown := 0
+var empire_event_panel: PanelContainer
+var empire_event_title: Label
+var empire_event_description: Label
+var empire_event_choices: HBoxContainer
+const EMPIRE_EVENTS: Array[Dictionary] = [
+	{"id":"drought", "title":"خشکسالی در دشت‌ها", "description":"کاهش محصول و نگرانی کشاورزان گزارش شده است.", "choice_a":"توزیع آذوقه (۳۰ غذا)", "choice_b":"ذخیرهٔ خزانه"},
+	{"id":"trade_boom", "title":"رونق کاروان‌های بازرگانی", "description":"کاروان‌های بیشتری به بازارهای شاهنشاهی رسیده‌اند.", "choice_a":"سرمایه‌گذاری (۲۰ چوب)", "choice_b":"دریافت عوارض"},
+	{"id":"migration", "title":"ورود خانواده‌های مهاجر", "description":"خانواده‌هایی برای زندگی و کار به شهرهای قلمرو آمده‌اند.", "choice_a":"پذیرش و پشتیبانی (۲۵ غذا)", "choice_b":"تعویق اسکان"},
+	{"id":"festival", "title":"جشن برداشت محصول", "description":"مردم پیشنهاد جشنی برای برداشت امسال داده‌اند.", "choice_a":"برگزاری جشن (۲۰ غذا)", "choice_b":"صرفه‌جویی"}
+]
 const GOVERNOR_CANDIDATES: Array[String] = ["آرتافرن", "فرَوَرتیش", "مَرتیا", "اَرته‌وَرد", "بَرزین"]
 const GOVERNOR_SKILLS: Dictionary = {"آرتافرن": 3, "فرَوَرتیش": 2, "مَرتیا": 1, "اَرته‌وَرد": 2, "بَرزین": 0}
 const PROVINCE_POLICIES: Array[String] = ["balanced", "development", "revenue", "relief"]
@@ -1418,6 +1430,12 @@ func _unhandled_input(event: InputEvent) -> void:
 					_refresh_governance_panel()
 				else:
 					message_label.text = "دیوان کشورداری در فصل پادشاهی فعال می‌شود."
+			KEY_R:
+				if campaign_chapter >= 3:
+					empire_event_panel.visible = not empire_event_panel.visible
+					_refresh_empire_event_panel()
+				else:
+					message_label.text = "رویدادهای شاهنشاهی در فصل پادشاهی فعال می‌شوند."
 			KEY_D:
 				if campaign_chapter >= 3:
 					diplomacy_panel.visible = not diplomacy_panel.visible
@@ -1771,9 +1789,9 @@ func _advance_campaign() -> void:
 	get_tree().change_scene_to_file("res://scenes/world.tscn")
 
 func _generate_empire_event() -> void:
-	var event_index := (governance_cycle / 3 - 1) % EMPIRE_EVENTS.size()
+	var event_index := int(floor(float(governance_cycle) / 3.0 - 1.0)) % EMPIRE_EVENTS.size()
 	var event: Dictionary = EMPIRE_EVENTS[event_index].duplicate(true)
-	event["province_index"] = (governance_cycle / 3 - 1) % provinces.size()
+	event["province_index"] = int(floor(float(governance_cycle) / 3.0 - 1.0)) % provinces.size()
 	active_empire_event = event
 	var province_name := str(provinces[int(event["province_index"])].get("name", "قلمرو"))
 	message_label.text = "رویداد تازه: %s در %s. کلید R برای بررسی." % [event["title"], province_name]

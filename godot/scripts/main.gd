@@ -1509,6 +1509,12 @@ func _market_weather_multiplier() -> float:
 		"snow": return 0.9
 		_: return 1.0
 
+func _market_wood_yield() -> int:
+	return roundi(markets_built * 6.0 * _market_weather_multiplier())
+
+func _granary_food_yield() -> int:
+	return roundi(granaries_built * 8.0 * _seasonal_food_multiplier())
+
 func _advance_season_and_weather() -> void:
 	season_progress += 1
 	var weather_options: Array = WEATHER_BY_SEASON[season_index]
@@ -1551,8 +1557,8 @@ func _process(delta: float) -> void:
 		if economy_clock >= 12.0:
 			economy_clock = 0.0
 			_advance_season_and_weather()
-			wood += roundi(markets_built * 6.0 * _market_weather_multiplier())
-			food += roundi(granaries_built * 8.0 * _seasonal_food_multiplier())
+			wood += _market_wood_yield()
+			food += _granary_food_yield()
 			_apply_diplomatic_economy()
 			_governance_tick()
 			if food >= 20 and population < 500:

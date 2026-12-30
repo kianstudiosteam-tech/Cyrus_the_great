@@ -37,6 +37,15 @@ var eastern_caravan_wheels: Array[MeshInstance3D] = []
 var eastern_caravan_progress := 0.0
 var eastern_caravan_arrived := false
 var eastern_caravan_received := false
+var eastern_escort_active := false
+var eastern_escort_completed := false
+var eastern_escort_reward_claimed := false
+var eastern_escort_health := 100
+var eastern_escort_wave := 1
+var eastern_escort_defeated := 0
+var eastern_escort_marker: Node3D
+const EASTERN_ESCORT_WAVES: Array[int] = [3, 4, 5]
+const EASTERN_ESCORT_TOTAL := 12
 const EASTERN_CARAVAN_SPEED := 7.5
 const FESTIVAL_PROCESSION_ROUTE: Array[Vector3] = [Vector3(-6, 0, 17), Vector3(-3, 0, 10), Vector3(4, 0, 8), Vector3(13, 0, 10), Vector3(21, 0, 17), Vector3(17, 0, 26), Vector3(8, 0, 29), Vector3(-1, 0, 25)]
 const FESTIVAL_NAMES: Dictionary = {"nowruz":"نوروز", "mehrgan":"مهرگان", "harvest":"جشن برداشت محصول"}
@@ -2229,6 +2238,73 @@ func damage_convoy(amount: int) -> void:
 	_save_game(false)
 	_update_hud()
 
+func _create_eastern_escort_marker() -> void:
+	if is_instance_valid(eastern_escort_marker):
+		eastern_escort_marker.queue_free()
+	eastern_escort_marker = Node3D.new()
+	eastern_escort_marker.name = "EasternPassageSupplyWagon"
+	eastern_escort_marker.position = Vector3(70, 0, -16)
+	add_child(eastern_escort_marker)
+	var wagon := MeshInstance3D.new()
+	var wagon_mesh := BoxMesh.new()
+	wagon_mesh.size = Vector3(3.8, 1.4, 2.2)
+	wagon.mesh = wagon_mesh
+	wagon.position.y = 1.0
+	var wood_material := StandardMaterial3D.new()
+	wood_material.albedo_color = Color("#805631")
+	wagon.material_override = wood_material
+	eastern_escort_marker.add_child(wagon)
+	var load := MeshInstance3D.new()
+	var load_mesh := BoxMesh.new()
+	load_mesh.size = Vector3(2.1, 1.0, 1.7)
+	load.mesh = load_mesh
+	load.position = Vector3(0, 2.0, 0)
+	var load_material := StandardMaterial3D.new()
+	load_material.albedo_color = Color("#c5a66b")
+	load.material_override = load_material
+	eastern_escort_marker.add_child(load)
+
+func _start_eastern_escort_challenge() -> void:
+	if campaign_chapter != 4 or not eastern_caravan_received:
+		message_label.text = "برای آغاز مأموریت حفاظت از گذرگاه، ابتدا از کاروان نخست استقبال کن."
+		return
+	if eastern_escort_completed or eastern_escort_active:
+		message_label.text = "این مأموریت قبلاً پایان یافته یا اکنون در جریان است."
+		return
+	eastern_escort_active = true
+	eastern_escort_health = 100
+	eastern_escort_wave = 1
+	eastern_escort_defeated = 0
+	_create_eastern_escort_marker()
+	message_label.text = "مأموریت داستانی: سه دستهٔ مزاحم را عقب بران و ارابهٔ تدارکات را سالم نگه دار!"
+	_spawn_eastern_escort_wave()
+	_save_game(false)
+	_update_hud()
+
+func _spawn_eastern_escort_wave() -> void:
+	var count := EASTERN_ESCORT_WAVES[eastern_escort_wave - 1]
+	for index in range(count):
+		var enemy := UnitScript.new() as CyrusRTSUnit
+		enemy.is_player = false
+		enemy.is_worker = false
+		enemy.unit_role = "guard" if index % 3 == 0 else ("archer" if index % 3 == 1 else "infantry")
+		add_child(enemy)
+		enemy.position = Vector3(94.0 + float(index % 3) * 2.5, 0, -25.0 + float(index / 3) * 5.0)
+		enemy.defeated.connect(_on_kingdom_battle_unit_defeated)
+		enemy.set_siege_objective(Vector3(70, 0, -16))
+		battle_units.append(enemy)
+		enemy_units.append(enemy)
+
+func damage_eastern_escort(amount: int) -> void:
+	if not eastern_escort_active:
+		return
+	eastern_escort_health = maxi(0, eastern_escort_health - maxi(0, amount))
+	if eastern_escort_health <= 0:
+		eastern_escort_active = false
+		message_label.text = "ارابهٔ تدارکات از دست رفت؛ مأموریت حفاظت از گذرگاه شکست خورد. می‌توانی دوباره تلاش کنی."
+	_save_game(false)
+	_update_hud()
+
 func _spawn_kingdom_battle_units(amount: int) -> void:
 	for i in range(amount):
 		var enemy := UnitScript.new() as CyrusRTSUnit
@@ -2248,6 +2324,29 @@ func _battle_wave_start_total() -> int:
 	return total
 
 func _on_kingdom_battle_unit_defeated(_unit: CyrusRTSUnit) -> void:
+	if eastern_escort_active:
+		eastern_escort_defeated = mini(EASTERN_ESCORT_TOTAL, eastern_escort_defeated + 1)
+		var cleared_before := 0
+		for index in range(eastern_escort_wave - 1):
+			cleared_before += EASTERN_ESCORT_WAVES[index]
+		var wave_end := cleared_before + EASTERN_ESCORT_WAVES[eastern_escort_wave - 1]
+		if eastern_escort_defeated >= EASTERN_ESCORT_TOTAL:
+			eastern_escort_active = false
+			eastern_escort_completed = true
+			if not eastern_escort_reward_claimed:
+				wood += 20
+				food += 20
+				treasury += 10
+				eastern_escort_reward_claimed = true
+			message_label.text = "راه کاروان امن شد؛ هر سه دستهٔ مزاحم عقب نشستند و تدارکات مسیر به سلامت رسید."
+		elif eastern_escort_defeated >= wave_end:
+			eastern_escort_wave += 1
+			battle_units.clear()
+			message_label.text = "دستهٔ تازه‌ای به گذرگاه نزدیک می‌شود؛ از ارابهٔ تدارکات محافظت کن!"
+			_spawn_eastern_escort_wave()
+		_save_game(false)
+		_update_hud()
+		return
 	if not battle_active:
 		return
 	battle_defeated = mini(KINGDOM_BATTLE_TOTAL, battle_defeated + 1)
@@ -2308,7 +2407,7 @@ func _mission_text() -> String:
 			0: return "فصل پنجم: با سه نفر از راهنمایان و ساکنان گذرگاه گفت‌وگو کن (%d/3)" % talked_to.size()
 			1: return "فصل پنجم: ۱۲۰ واحد چوب برای آماده‌سازی پایگاه راه گردآوری کن (%d/120)" % wood_gathered
 			2: return "فصل پنجم: در کنار مسیر کاروان‌ها یک جایگاه دیده‌بانی بساز (%d/1)" % maxi(0, watchposts_built - 1)
-			_: return "فصل پنجم کامل شد؛ " + ("محمولهٔ نخستین کاروان تحویل گرفته شد." if eastern_caravan_received else ("کاروان رسیده است؛ برای استقبال کلید C را بزن." if eastern_caravan_arrived else "کاروان نخست در مسیر گذرگاه است."))
+			_: return "فصل پنجم کامل شد؛ " + ("محمولهٔ نخستین کاروان تحویل گرفته شد؛ " + ("مأموریت حفاظت از گذرگاه نیز کامل شد." if eastern_escort_completed else "برای حفاظت از ارابهٔ تدارکات کلید J را بزن.") if eastern_caravan_received else ("کاروان رسیده است؛ برای استقبال کلید C را بزن." if eastern_caravan_arrived else "کاروان نخست در مسیر گذرگاه است."))
 	if campaign_chapter == 1:
 		match mission_step:
 			0: return "فصل دوم: با دو نفر از ساکنان مسیر گفت‌وگو کن (%d/2)" % talked_to.size()
@@ -2356,7 +2455,7 @@ func _update_hud() -> void:
 	var festival_label := " | جشن: %s" % FESTIVAL_NAMES.get(festival_id, "") if not festival_id.is_empty() else ""
 	var delegation_label := " | هیئت‌ها: پذیرفته‌شده" if delegation_welcomed else (" | هیئت‌ها: آمادهٔ پذیرش (I)" if delegation_system != null and str(delegation_system.get("arrival_stage")) == "awaiting_welcome" else " | هیئت‌ها: در راه" if delegation_system != null else "")
 	var city_label := " | جمعیت: %d | بازار: %d | انبار: %d | دیوان: %d | خزانه: %d | کاروان: %d | برداشت: %d | گفت‌وگو: %d%s" % [population, markets_built, granaries_built, royal_halls_built, treasury, ambient_trade_runs, ambient_harvests, social_interaction_count, festival_label + delegation_label] if campaign_chapter == 3 else ""
-	var convoy_label := " | سلامت کاروان: %d%%" % convoy_health if battle_active else ""
+	var convoy_label := " | سلامت کاروان: %d%%" % convoy_health if battle_active else (" | سلامت ارابهٔ شرقی: %d%% | موج: %d/۳" % [eastern_escort_health, eastern_escort_wave] if eastern_escort_active else "")
 	hud_label.text = "کوروش بزرگ | %s%s | چوب: %d | سنگ: %d | آذوقه: %d | کارگر: %d | نیرو: %d | دشمن: %d | انتخاب: %d%s%s\\n%s" % [age_label, season_label, wood, stone, food, workers, units.size() - workers, living_enemies, selected_units.size(), city_label, convoy_label, _mission_text()]
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -2390,6 +2489,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				_talk_to_nearest()
 			KEY_C:
 				_receive_eastern_caravan()
+			KEY_J:
+				_start_eastern_escort_challenge()
 			KEY_H:
 				build_mode = "house"
 				message_label.text = "محل ساخت خانه را با کلیک چپ انتخاب کن. هزینه: 60 چوب"
@@ -3099,6 +3200,12 @@ func _save_game(show_message: bool = true) -> void:
 	save.set_value("eastern_route", "caravan_progress", eastern_caravan_progress)
 	save.set_value("eastern_route", "caravan_arrived", eastern_caravan_arrived)
 	save.set_value("eastern_route", "caravan_received", eastern_caravan_received)
+	save.set_value("eastern_escort", "active", eastern_escort_active)
+	save.set_value("eastern_escort", "completed", eastern_escort_completed)
+	save.set_value("eastern_escort", "reward_claimed", eastern_escort_reward_claimed)
+	save.set_value("eastern_escort", "health", eastern_escort_health)
+	save.set_value("eastern_escort", "wave", eastern_escort_wave)
+	save.set_value("eastern_escort", "defeated", eastern_escort_defeated)
 	save.set_value("city", "markets_built", markets_built)
 	save.set_value("city", "granaries_built", granaries_built)
 	save.set_value("city", "royal_halls_built", royal_halls_built)
@@ -3160,6 +3267,12 @@ func _load_game() -> void:
 	eastern_caravan_progress = clampf(float(save.get_value("eastern_route", "caravan_progress", eastern_caravan_progress)), 0.0, 1.0)
 	eastern_caravan_arrived = bool(save.get_value("eastern_route", "caravan_arrived", eastern_caravan_arrived))
 	eastern_caravan_received = bool(save.get_value("eastern_route", "caravan_received", eastern_caravan_received))
+	eastern_escort_active = bool(save.get_value("eastern_escort", "active", false))
+	eastern_escort_completed = bool(save.get_value("eastern_escort", "completed", false))
+	eastern_escort_reward_claimed = bool(save.get_value("eastern_escort", "reward_claimed", false))
+	eastern_escort_health = clampi(int(save.get_value("eastern_escort", "health", 100)), 0, 100)
+	eastern_escort_wave = clampi(int(save.get_value("eastern_escort", "wave", 1)), 1, EASTERN_ESCORT_WAVES.size())
+	eastern_escort_defeated = clampi(int(save.get_value("eastern_escort", "defeated", 0)), 0, EASTERN_ESCORT_TOTAL)
 	if campaign_chapter == 4 and eastern_caravan != null and is_instance_valid(eastern_caravan):
 		eastern_caravan_progress = 1.0 if eastern_caravan_arrived or eastern_caravan_received else eastern_caravan_progress
 		eastern_caravan.position.x = lerpf(-101.0, 99.0, eastern_caravan_progress)
@@ -3191,6 +3304,8 @@ func _load_game() -> void:
 	battle_wave = clampi(int(save.get_value("battle", "wave", 1)), 1, KINGDOM_BATTLE_WAVES.size())
 	convoy_health = clampi(int(save.get_value("battle", "convoy_health", 100)), 0, 100)
 	convoy_active = bool(save.get_value("battle", "convoy_active", battle_active))
+	if eastern_escort_active:
+		_create_eastern_escort_marker()
 	if battle_active and not is_instance_valid(convoy_marker):
 		_create_convoy_marker()
 	elif not battle_active and is_instance_valid(convoy_marker):
@@ -3202,6 +3317,20 @@ func _load_game() -> void:
 	if battle_active:
 		var remaining_in_wave := KINGDOM_BATTLE_WAVES[battle_wave - 1] - (battle_defeated - _battle_wave_start_total())
 		_spawn_kingdom_battle_units(maxi(0, remaining_in_wave))
+	elif eastern_escort_active:
+		for escort_enemy in battle_units:
+			if is_instance_valid(escort_enemy):
+				escort_enemy.queue_free()
+		battle_units.clear()
+		var escort_cleared := 0
+		for index in range(eastern_escort_wave - 1):
+			escort_cleared += EASTERN_ESCORT_WAVES[index]
+		_spawn_eastern_escort_wave()
+		var expected_remaining := EASTERN_ESCORT_WAVES[eastern_escort_wave - 1] - (eastern_escort_defeated - escort_cleared)
+		while battle_units.size() > maxi(0, expected_remaining):
+			var extra_enemy = battle_units.pop_back()
+			if is_instance_valid(extra_enemy):
+				extra_enemy.queue_free()
 	provinces = save.get_value("empire", "provinces", provinces)
 	treasury = int(save.get_value("empire", "treasury", treasury))
 	governance_cycle = int(save.get_value("empire", "governance_cycle", governance_cycle))

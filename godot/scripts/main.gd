@@ -787,7 +787,7 @@ func _update_ambient_city_behaviors() -> void:
 		if not is_instance_valid(actor):
 			continue
 		var shelter := Vector3(46, 0, 56) if actor.global_position.x >= 0.0 else Vector3(-44, 0, 56)
-		actor.configure_environment(current_weather, Vector3(38, 0, -50), shelter, threats)
+		actor.call("configure_environment", current_weather, Vector3(38, 0, -50), shelter, threats)
 
 func _on_ambient_work_completed(kind: String) -> void:
 	match kind:

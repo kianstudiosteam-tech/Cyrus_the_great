@@ -505,6 +505,7 @@ func _run_smoke_test() -> void:
 	_expect(bool(world.get("active_campaign_war").get("defensive", false)), "A controlled territory should create a defensive campaign")
 	world.call("_resolve_campaign_war", 10, 130)
 	_expect(world.get("provinces")[0].get("ownership") == "independent", "A severe defensive defeat should cause a territory to secede")
+	_expect(world.get("diplomacy")[0].get("alliance", false) == false and world.get("diplomacy")[0].get("trade", false) == false, "A seceded territory should no longer retain imperial alliance or trade flags")
 	world.call("_save_game", false)
 	world.get("provinces")[0]["ownership"] = "cyrus"
 	world.call("_load_game")

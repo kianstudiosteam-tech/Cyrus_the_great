@@ -57,8 +57,37 @@ func _test_historical_timeline() -> void:
 	_expect(excluded_ids.has("ionian_revolt"), "Cyrus campaign should exclude the later Ionian Revolt")
 	_expect(excluded_ids.has("greco_persian_wars"), "Cyrus campaign should exclude later Greco-Persian Wars")
 
+
+func _test_ending_sequence() -> void:
+	var file := FileAccess.open("res://data/ending_sequence.fa.json", FileAccess.READ)
+	_expect(file != null, "Cyrus finale sequence data should exist")
+	if file == null:
+		return
+	var parsed: Variant = JSON.parse_string(file.get_as_text())
+	_expect(parsed is Dictionary, "Cyrus finale sequence should parse as JSON")
+	if not parsed is Dictionary:
+		return
+	var ending: Dictionary = parsed
+	_expect(str(ending.get("historical_status", "")).contains("نقل‌قول تاریخی نیست"), "Finale dialogue must be labelled as fictional reconstruction")
+	_expect(str(ending.get("historical_boundary", "")).contains("متفاوت"), "Finale must preserve uncertainty about Cyrus's death")
+	var scenes: Array = ending.get("scenes", [])
+	_expect(scenes.size() == 5, "Finale should contain five paced cinematic scenes")
+	var dialogue_count := 0
+	var cyrus_lines := 0
+	for scene in scenes:
+		var dialogue: Array = scene.get("dialogue", [])
+		for line in dialogue:
+			dialogue_count += 1
+			if str(line.get("speaker", "")) == "کوروش":
+				cyrus_lines += 1
+				_expect(str(line.get("type", "")) == "fictional_dialogue", "Cyrus's final words must be marked as fictional dialogue")
+	_expect(dialogue_count >= 8 and cyrus_lines >= 4, "Finale should provide a substantial farewell dialogue arc")
+	_expect(str(ending.get("presentation", {}).get("death_representation", "")).contains("خارج از قاب"), "Death should be implied off-screen without graphic depiction")
+	_expect(str(ending.get("closing_card", {}).get("creator_credit", "")).contains("محمد کیان ابروی"), "Finale should retain the requested creator credit")
+
 func _run_smoke_test() -> void:
 	_test_historical_timeline()
+	_test_ending_sequence()
 	var world = load("res://scenes/world.tscn").instantiate()
 	world.set("campaign_chapter", 3)
 	root.add_child(world)

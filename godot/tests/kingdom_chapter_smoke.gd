@@ -133,7 +133,47 @@ func _test_chapter_five(world: Node) -> void:
 	world.call("_save_game", false)
 	world.set("eastern_caravan_received", false)
 	world.call("_load_game")
+
 	_expect(world.get("eastern_caravan_received") == true, "Caravan arrival and reward state should persist after loading")
+	world.call("_start_eastern_escort_challenge")
+	_expect(world.get("eastern_escort_active") == true, "Welcoming the trade caravan should unlock the eastern passage escort challenge")
+	_expect(world.get("battle_units").size() == 3, "The eastern escort challenge should begin with three raiders")
+	_expect(world.get_node_or_null("EasternPassageSupplyWagon") != null, "The escort challenge should create a distinct supply wagon objective")
+	world.call("damage_eastern_escort", 100)
+	_expect(world.get("eastern_escort_active") == false and world.get("eastern_escort_health") == 0, "Losing the supply wagon should fail the challenge without completing it")
+	world.call("_start_eastern_escort_challenge")
+	world.call("damage_eastern_escort", 8)
+	world.call("_save_game", false)
+	world.set("eastern_escort_health", 100)
+	world.call("_load_game")
+	_expect(world.get("eastern_escort_active") == true and world.get("eastern_escort_health") == 92, "An active escort challenge should restore its wagon health")
+	_expect(world.get("battle_units").size() == 3, "Loading the first escort wave should restore its remaining raiders")
+	var first_escort_wave = world.get("battle_units").duplicate()
+	for raider in first_escort_wave:
+		if is_instance_valid(raider):
+			raider.apply_damage(10000.0)
+	_expect(world.get("eastern_escort_wave") == 2 and world.get("battle_units").size() == 4, "Clearing the first escort wave should launch four raiders")
+	var second_escort_wave = world.get("battle_units").duplicate()
+	for raider in second_escort_wave:
+		if is_instance_valid(raider):
+			raider.apply_damage(10000.0)
+	_expect(world.get("eastern_escort_wave") == 3 and world.get("battle_units").size() == 5, "Clearing the second escort wave should launch the final five raiders")
+	var final_escort_wave = world.get("battle_units").duplicate()
+	for raider in final_escort_wave:
+		if is_instance_valid(raider):
+			raider.apply_damage(10000.0)
+	_expect(world.get("eastern_escort_active") == false and world.get("eastern_escort_completed") == true, "Defeating all twelve raiders should complete the eastern escort challenge")
+	_expect(world.get("eastern_escort_reward_claimed") == true, "Challenge victory should grant its one-time reward")
+	var escort_reward_wood := int(world.get("wood"))
+	var escort_reward_food := int(world.get("food"))
+	var escort_reward_treasury := int(world.get("treasury"))
+	world.call("_on_kingdom_battle_unit_defeated", null)
+	_expect(int(world.get("wood")) == escort_reward_wood and int(world.get("food")) == escort_reward_food and int(world.get("treasury")) == escort_reward_treasury, "The escort reward must not be granted twice")
+	world.call("_save_game", false)
+	world.set("eastern_escort_completed", false)
+	world.set("eastern_escort_reward_claimed", false)
+	world.call("_load_game")
+	_expect(world.get("eastern_escort_completed") == true and world.get("eastern_escort_reward_claimed") == true, "Escort victory and reward status should persist after loading")
 
 func _run_smoke_test() -> void:
 	_test_historical_timeline()

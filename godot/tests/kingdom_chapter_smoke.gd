@@ -274,6 +274,28 @@ func _run_smoke_test() -> void:
 	world.call("_configure_precipitation")
 	_expect(not precipitation.emitting, "Clear weather should stop precipitation particles")
 
+	# Seasonal terrain response: wet patches, winter cover and tree foliage.
+	var wet_surfaces: Array = world.get("wet_ground_surfaces")
+	var snow_surfaces: Array = world.get("snow_ground_surfaces")
+	var tree_materials: Array = world.get("seasonal_tree_materials")
+	_expect(wet_surfaces.size() >= 20, "Kingdom map should create a distributed set of wet-ground overlays")
+	_expect(snow_surfaces.size() == wet_surfaces.size(), "Snow cover patches should match wet-ground patch coverage")
+	_expect(tree_materials.size() > 0, "Kingdom map trees should expose seasonal foliage materials")
+	world.set("season_index", 0)
+	world.set("current_weather", "rain")
+	world.call("_apply_seasonal_visuals")
+	_expect(wet_surfaces[0].visible, "Rain should reveal wet ground and puddle patches")
+	_expect(not snow_surfaces[0].visible, "Rain outside winter should not reveal snow cover")
+	world.set("current_weather", "clear")
+	world.set("season_index", 3)
+	world.call("_apply_seasonal_visuals")
+	_expect(not wet_surfaces[0].visible, "Clear winter weather should hide rain puddles")
+	_expect(snow_surfaces[0].visible, "Winter should reveal snow cover even during clear weather")
+	var winter_foliage: Color = tree_materials[0].albedo_color
+	world.set("season_index", 1)
+	world.call("_apply_seasonal_visuals")
+	_expect(tree_materials[0].albedo_color != winter_foliage, "Tree foliage should change tint between winter and summer")
+
 	if failed:
 		quit(1)
 	else:

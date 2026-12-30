@@ -38,6 +38,16 @@ var granaries_built := 0
 var royal_halls_built := 0
 var population := 120
 var economy_clock := 0.0
+var season_index := 0
+var season_progress := 0
+var weather_index := 0
+var current_weather := "clear"
+var seasonal_light: DirectionalLight3D
+var kingdom_ground_material: StandardMaterial3D
+var seasonal_crop_materials: Array[StandardMaterial3D] = []
+const SEASON_NAMES: Array[String] = ["بهار", "تابستان", "پاییز", "زمستان"]
+const WEATHER_NAMES: Dictionary = {"clear":"آفتابی", "rain":"بارانی", "storm":"طوفانی", "snow":"برفی", "drought":"خشک"}
+const WEATHER_BY_SEASON: Array = [["clear", "rain"], ["clear", "drought"], ["clear", "rain", "storm"], ["clear", "snow"]]
 var provinces: Array = [
 	{"name": "ماد", "stability": 72, "prosperity": 58},
 	{"name": "لیدیه", "stability": 65, "prosperity": 61},
@@ -100,6 +110,7 @@ func _ready() -> void:
 	_load_game()
 	_ensure_governance_data()
 	_refresh_governance_panel()
+	_apply_seasonal_visuals()
 	_update_hud()
 
 func _build_world() -> void:
@@ -242,6 +253,7 @@ func _add_farmland(center: Vector3) -> void:
 		furrow.position = center + Vector3(-7.0 + float(row) * 2.3, 0.12, 0)
 		var crop := StandardMaterial3D.new()
 		crop.albedo_color = Color(0.46, 0.52, 0.23)
+		seasonal_crop_materials.append(crop)
 		furrow.material_override = crop
 		add_child(furrow)
 
@@ -551,6 +563,7 @@ func _build_kingdom_map() -> void:
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-48, -30, 0)
 	sun.light_energy = 1.55
+	seasonal_light = sun
 	add_child(sun)
 	var ground := MeshInstance3D.new()
 	var plane := PlaneMesh.new()
@@ -558,6 +571,7 @@ func _build_kingdom_map() -> void:
 	ground.mesh = plane
 	var earth := StandardMaterial3D.new()
 	earth.albedo_color = Color("#9b8968")
+	kingdom_ground_material = earth
 	ground.material_override = earth
 	add_child(ground)
 	var body := StaticBody3D.new()
@@ -1366,9 +1380,10 @@ func _update_hud() -> void:
 		if unit.is_worker:
 			workers += 1
 	var age_label := "پادشاهی کوروش" if campaign_chapter >= 3 else ("جوانی کوروش" if campaign_chapter == 2 else ("نوجوانی کوروش" if campaign_chapter == 1 else "کودکی کوروش"))
+	var season_label := " | فصل: %s | هوا: %s" % [SEASON_NAMES[season_index], WEATHER_NAMES.get(current_weather, "آفتابی")] if campaign_chapter >= 3 else ""
 	var city_label := " | جمعیت: %d | بازار: %d | انبار: %d | دیوان: %d | خزانه: %d" % [population, markets_built, granaries_built, royal_halls_built, treasury] if campaign_chapter >= 3 else ""
 	var convoy_label := " | سلامت کاروان: %d%%" % convoy_health if battle_active else ""
-	hud_label.text = "کوروش بزرگ | %s | چوب: %d | سنگ: %d | آذوقه: %d | کارگر: %d | نیرو: %d | دشمن: %d | انتخاب: %d%s\\n%s" % [age_label, wood, stone, food, workers, units.size() - workers, living_enemies, selected_units.size(), city_label + convoy_label, _mission_text()]
+	hud_label.text = "کوروش بزرگ | %s%s | چوب: %d | سنگ: %d | آذوقه: %d | کارگر: %d | نیرو: %d | دشمن: %d | انتخاب: %d%s%s\\n%s" % [age_label, season_label, wood, stone, food, workers, units.size() - workers, living_enemies, selected_units.size(), city_label, convoy_label, _mission_text()]
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
@@ -1482,13 +1497,62 @@ func _unhandled_input(event: InputEvent) -> void:
 				message_label.text = "آرایش گُوِه‌ای انتخاب شد."
 	_update_hud()
 
+
+func _seasonal_food_multiplier() -> float:
+	var season_factors: Array[float] = [1.15, 0.9, 1.2, 0.8]
+	var weather_factors: Dictionary = {"clear":1.0, "rain":1.15, "storm":0.85, "snow":0.85, "drought":0.7}
+	return season_factors[clampi(season_index, 0, 3)] * float(weather_factors.get(current_weather, 1.0))
+
+func _market_weather_multiplier() -> float:
+	match current_weather:
+		"storm": return 0.8
+		"snow": return 0.9
+		_: return 1.0
+
+func _advance_season_and_weather() -> void:
+	season_progress += 1
+	var weather_options: Array = WEATHER_BY_SEASON[season_index]
+	weather_index = (weather_index + 1) % weather_options.size()
+	current_weather = str(weather_options[weather_index])
+	if season_progress >= 4:
+		season_index = (season_index + 1) % SEASON_NAMES.size()
+		season_progress = 0
+		weather_index = 0
+		current_weather = str(WEATHER_BY_SEASON[season_index][0])
+	_apply_seasonal_visuals()
+	_update_hud()
+
+func _apply_seasonal_visuals() -> void:
+	if kingdom_ground_material == null and seasonal_light == null and seasonal_crop_materials.is_empty():
+		return
+	var ground_tints: Array[Color] = [Color("#9b8968"), Color("#a18b60"), Color("#9a7956"), Color("#89877d")]
+	var crop_tints: Array[Color] = [Color("#6b873b"), Color("#a2a044"), Color("#9b713a"), Color("#77786d")]
+	var light_tints: Array[Color] = [Color("#fff0d0"), Color("#ffe4bd"), Color("#f4d8b5"), Color("#dce4ef")]
+	var energy_values: Array[float] = [1.55, 1.65, 1.35, 1.05]
+	var season := clampi(season_index, 0, 3)
+	var weather_tint := Color.WHITE
+	match current_weather:
+		"rain": weather_tint = Color(0.78, 0.86, 0.92)
+		"storm": weather_tint = Color(0.62, 0.69, 0.78)
+		"snow": weather_tint = Color(0.88, 0.92, 1.0)
+		"drought": weather_tint = Color(1.0, 0.88, 0.68)
+	if kingdom_ground_material != null:
+		kingdom_ground_material.albedo_color = ground_tints[season] * weather_tint
+	for crop_material in seasonal_crop_materials:
+		if is_instance_valid(crop_material):
+			crop_material.albedo_color = crop_tints[season] * weather_tint
+	if seasonal_light != null and is_instance_valid(seasonal_light):
+		seasonal_light.light_color = light_tints[season] * weather_tint
+		seasonal_light.light_energy = energy_values[season] * (0.82 if current_weather == "storm" else (0.9 if current_weather == "rain" else 1.0))
+
 func _process(delta: float) -> void:
 	if campaign_chapter >= 3:
 		economy_clock += delta
 		if economy_clock >= 12.0:
 			economy_clock = 0.0
-			wood += markets_built * 6
-			food += granaries_built * 8
+			_advance_season_and_weather()
+			wood += roundi(markets_built * 6.0 * _market_weather_multiplier())
+			food += roundi(granaries_built * 8.0 * _seasonal_food_multiplier())
 			_apply_diplomatic_economy()
 			_governance_tick()
 			if food >= 20 and population < 500:
@@ -1899,6 +1963,10 @@ func _save_game(show_message: bool = true) -> void:
 	save.set_value("city", "royal_halls_built", royal_halls_built)
 	save.set_value("city", "population", population)
 	save.set_value("city", "built_structures", built_structures)
+	save.set_value("climate", "season_index", season_index)
+	save.set_value("climate", "season_progress", season_progress)
+	save.set_value("climate", "weather_index", weather_index)
+	save.set_value("climate", "weather", current_weather)
 	save.set_value("battle", "active", battle_active)
 	save.set_value("battle", "defeated", battle_defeated)
 	save.set_value("battle", "wave", battle_wave)
@@ -1940,6 +2008,10 @@ func _load_game() -> void:
 	royal_halls_built = int(save.get_value("city", "royal_halls_built", royal_halls_built))
 	population = int(save.get_value("city", "population", population))
 	built_structures = save.get_value("city", "built_structures", [])
+	season_index = clampi(int(save.get_value("climate", "season_index", season_index)), 0, SEASON_NAMES.size() - 1)
+	season_progress = clampi(int(save.get_value("climate", "season_progress", season_progress)), 0, 3)
+	weather_index = maxi(0, int(save.get_value("climate", "weather_index", weather_index)))
+	current_weather = str(save.get_value("climate", "weather", current_weather))
 	_restore_player_structures()
 	battle_active = bool(save.get_value("battle", "active", false))
 	battle_defeated = int(save.get_value("battle", "defeated", 0))
@@ -1971,6 +2043,7 @@ func _load_game() -> void:
 	_refresh_diplomacy_panel()
 	_refresh_governance_panel()
 	_refresh_empire_event_panel()
+	_apply_seasonal_visuals()
 	var positions: Array = save.get_value("army", "player_positions", [])
 	for i in range(mini(positions.size(), units.size())):
 		if positions[i] is Vector3:

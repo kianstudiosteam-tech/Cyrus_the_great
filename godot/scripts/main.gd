@@ -15,6 +15,7 @@ var ambient_city_actors: Array[Node3D] = []
 var ambient_trade_runs := 0
 var ambient_harvests := 0
 var ambient_patrol_rounds := 0
+var ambient_behavior_clock := 0.0
 var hud_label: Label
 var message_label: Label
 var camera_speed := 30.0
@@ -700,6 +701,8 @@ void fragment() {
 		_add_tree_decoration(Vector3(x, 0, z))
 	_add_farmland(Vector3(48, 0.06, 72))
 	_add_farmland(Vector3(-42, 0.06, 74))
+	_add_building(Vector3(46, 0, 56), Vector3(9, 4.2, 7), Color("#98764f"), "سرپناه کشاورزان شرقی")
+	_add_building(Vector3(-44, 0, 56), Vector3(9, 4.2, 7), Color("#98764f"), "سرپناه کشاورزان غربی")
 	_build_seasonal_ground_surfaces()
 	_add_well(Vector3(22, 0, 18))
 	_spawn_resource("stone", Vector3(-92, 0, -72), 900)
@@ -764,8 +767,27 @@ func _spawn_ambient_actor(kind: String, start: Vector3, route: Array[Vector3], s
 	actor.move_speed = speed
 	actor.position = start
 	actor.work_completed.connect(_on_ambient_work_completed)
+	actor.behavior_changed.connect(_on_ambient_behavior_changed)
 	add_child(actor)
 	ambient_city_actors.append(actor)
+
+func _on_ambient_behavior_changed(kind: String, state: String) -> void:
+	if kind == "guard" and state == "alert" and message_label != null:
+		message_label.text = "نگهبان شهر رفت‌وآمد مشکوکی را در نزدیکی مسیر خود تشخیص داد و در وضعیت آماده‌باش قرار گرفت."
+
+func _update_ambient_city_behaviors() -> void:
+	var threats: Array[Vector3] = []
+	for enemy in enemy_units:
+		if is_instance_valid(enemy):
+			threats.append(enemy.global_position)
+	for enemy in battle_units:
+		if is_instance_valid(enemy):
+			threats.append(enemy.global_position)
+	for actor in ambient_city_actors:
+		if not is_instance_valid(actor):
+			continue
+		var shelter := Vector3(46, 0, 56) if actor.global_position.x >= 0.0 else Vector3(-44, 0, 56)
+		actor.configure_environment(current_weather, Vector3(38, 0, -50), shelter, threats)
 
 func _on_ambient_work_completed(kind: String) -> void:
 	match kind:
@@ -1746,6 +1768,7 @@ func _advance_season_and_weather() -> void:
 		weather_index = 0
 		current_weather = str(WEATHER_BY_SEASON[season_index][0])
 	_apply_seasonal_visuals()
+	_update_ambient_city_behaviors()
 	_update_hud()
 
 func _apply_seasonal_visuals() -> void:
@@ -1871,6 +1894,10 @@ func _configure_precipitation() -> void:
 
 func _process(delta: float) -> void:
 	if campaign_chapter >= 3:
+		ambient_behavior_clock += delta
+		if ambient_behavior_clock >= 0.5:
+			ambient_behavior_clock = 0.0
+			_update_ambient_city_behaviors()
 		day_night_elapsed += delta
 		if day_night_elapsed >= 0.35:
 			day_night_elapsed = 0.0

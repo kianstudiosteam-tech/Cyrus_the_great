@@ -870,7 +870,7 @@ func _start_city_festival(kind: String, duration: float = 48.0) -> void:
 	festival_count += 1
 	_build_city_festival_visuals()
 	if message_label != null:
-		message_label.text = "%s در میدان شهر برپا شد." % FESTIVAL_NAMES[kind]
+		message_label.text = "%s در میدان شهر برپا شد. %s" % [FESTIVAL_NAMES[kind], FESTIVAL_NOTES.get(kind, "")]
 	_update_hud()
 
 func _restore_city_festival_visuals() -> void:

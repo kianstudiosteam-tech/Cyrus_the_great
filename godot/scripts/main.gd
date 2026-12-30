@@ -632,7 +632,7 @@ func _build_hud() -> void:
 	hud_label.add_theme_font_size_override("font_size", 18)
 	top.add_child(hud_label)
 	var help := Label.new()
-	help.text = "انتخاب گروه: کشیدن کادر | حرکت: کلیک راست | حمله‌-حرکت: Q | گشت: P | توقف: X | دوربین: WASD | خانه: H | سربازخانه: B | دیده‌بانی: K | بازار: M | انبار: G | دیوان: N | شورای قلمروها: O | دیپلماسی: D | کشورداری: V | پیاده: T | کماندار: Y | نگهبان: U | گفت‌وگو: E"
+	help.text = "انتخاب گروه: کشیدن کادر | حرکت: کلیک راست | حمله‌-حرکت: Q | گشت: P | توقف: X | دوربین: WASD | خانه: H | سربازخانه: B | دیده‌بانی: K | بازار: M | انبار: G | دیوان: N | شورای قلمروها: O | دیپلماسی: D | کشورداری: V | رویدادها: R | پیاده: T | کماندار: Y | نگهبان: U | گفت‌وگو: E"
 	help.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 	help.position.y = -42
 	help.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -762,6 +762,27 @@ func _build_hud() -> void:
 	close_governance.pressed.connect(func(): governance_panel.visible = false)
 	governance_box.add_child(close_governance)
 	_refresh_governance_panel()
+	empire_event_panel = PanelContainer.new()
+	empire_event_panel.position = Vector2(350, 125)
+	empire_event_panel.custom_minimum_size = Vector2(620, 280)
+	empire_event_panel.visible = false
+	root.add_child(empire_event_panel)
+	var event_box := VBoxContainer.new()
+	empire_event_panel.add_child(event_box)
+	empire_event_title = Label.new()
+	empire_event_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	empire_event_title.add_theme_font_size_override("font_size", 22)
+	event_box.add_child(empire_event_title)
+	empire_event_description = Label.new()
+	empire_event_description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	event_box.add_child(empire_event_description)
+	empire_event_choices = HBoxContainer.new()
+	event_box.add_child(empire_event_choices)
+	var close_events := Button.new()
+	close_events.text = "بستن رویدادها"
+	close_events.pressed.connect(func(): empire_event_panel.visible = false)
+	event_box.add_child(close_events)
+	_refresh_empire_event_panel()
 
 func _refresh_diplomacy_panel() -> void:
 	if diplomacy_list == null:
@@ -1090,6 +1111,9 @@ func _governance_tick() -> void:
 		p["stability"] = clampi(int(p.get("satisfaction", 50)) - int(p.get("unrest", 0)) / 4, 0, 100)
 		provinces[i] = p
 	governance_cycle += 1
+	if empire_event_cooldown > 0: empire_event_cooldown -= 1
+	if active_empire_event.is_empty() and empire_event_cooldown == 0 and governance_cycle >= 2 and governance_cycle % 3 == 0:
+		_generate_empire_event()
 	_refresh_governance_panel()
 	_save_game(false)
 
@@ -1746,6 +1770,99 @@ func _advance_campaign() -> void:
 	_save_game(false)
 	get_tree().change_scene_to_file("res://scenes/world.tscn")
 
+func _generate_empire_event() -> void:
+	var event_index := (governance_cycle / 3 - 1) % EMPIRE_EVENTS.size()
+	var event: Dictionary = EMPIRE_EVENTS[event_index].duplicate(true)
+	event["province_index"] = (governance_cycle / 3 - 1) % provinces.size()
+	active_empire_event = event
+	var province_name := str(provinces[int(event["province_index"])].get("name", "قلمرو"))
+	message_label.text = "رویداد تازه: %s در %s. کلید R برای بررسی." % [event["title"], province_name]
+	_refresh_empire_event_panel()
+
+func _refresh_empire_event_panel() -> void:
+	if empire_event_panel == null or not is_instance_valid(empire_event_panel): return
+	for child in empire_event_choices.get_children():
+		child.queue_free()
+	if active_empire_event.is_empty():
+		empire_event_title.text = "رویدادهای شاهنشاهی"
+		empire_event_description.text = "رویداد فعالی وجود ندارد. رویدادهای تازه در چرخه‌های اقتصادی رخ می‌دهند."
+		return
+	empire_event_title.text = str(active_empire_event.get("title", "رویداد شاهنشاهی"))
+	var province_index := int(active_empire_event.get("province_index", 0))
+	var province_name := str(provinces[province_index].get("name", "قلمرو")) if province_index >= 0 and province_index < provinces.size() else "قلمرو"
+	empire_event_description.text = "%s\nقلمرو درگیر: %s" % [active_empire_event.get("description", ""), province_name]
+	var choice_a := Button.new()
+	choice_a.text = str(active_empire_event.get("choice_a", "گزینهٔ نخست"))
+	choice_a.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	choice_a.pressed.connect(func(): _resolve_empire_event(true))
+	empire_event_choices.add_child(choice_a)
+	var choice_b := Button.new()
+	choice_b.text = str(active_empire_event.get("choice_b", "گزینهٔ دوم"))
+	choice_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	choice_b.pressed.connect(func(): _resolve_empire_event(false))
+	empire_event_choices.add_child(choice_b)
+
+func _resolve_empire_event(choose_a: bool) -> void:
+	if active_empire_event.is_empty(): return
+	var event_id := str(active_empire_event.get("id", ""))
+	var index := int(active_empire_event.get("province_index", 0))
+	if index < 0 or index >= provinces.size(): index = 0
+	var p: Dictionary = provinces[index]
+	match event_id:
+		"drought":
+			if choose_a:
+				if food < 30:
+					message_label.text = "برای توزیع آذوقه به ۳۰ غذا نیاز داری."
+					return
+				food -= 30
+				p["satisfaction"] = mini(100, int(p.get("satisfaction", 50)) + 12)
+				p["unrest"] = maxi(0, int(p.get("unrest", 0)) - 10)
+			else:
+				treasury += 12
+				p["prosperity"] = maxi(0, int(p.get("prosperity", 50)) - 8)
+				p["satisfaction"] = maxi(0, int(p.get("satisfaction", 50)) - 8)
+		"trade_boom":
+			if choose_a:
+				if wood < 20:
+					message_label.text = "برای سرمایه‌گذاری به ۲۰ چوب نیاز داری."
+					return
+				wood -= 20
+				p["prosperity"] = mini(100, int(p.get("prosperity", 50)) + 15)
+				treasury += 10
+			else:
+				treasury += 35
+				p["satisfaction"] = maxi(0, int(p.get("satisfaction", 50)) - 4)
+		"migration":
+			if choose_a:
+				if food < 25:
+					message_label.text = "برای پشتیبانی از خانواده‌ها به ۲۵ غذا نیاز داری."
+					return
+				food -= 25
+				population = mini(500, population + 8)
+				p["satisfaction"] = mini(100, int(p.get("satisfaction", 50)) + 8)
+				p["prosperity"] = mini(100, int(p.get("prosperity", 50)) + 5)
+			else:
+				p["satisfaction"] = maxi(0, int(p.get("satisfaction", 50)) - 6)
+				p["prosperity"] = maxi(0, int(p.get("prosperity", 50)) - 4)
+		"festival":
+			if choose_a:
+				if food < 20:
+					message_label.text = "برای برگزاری جشن به ۲۰ غذا نیاز داری."
+					return
+				food -= 20
+				p["satisfaction"] = mini(100, int(p.get("satisfaction", 50)) + 10)
+				p["unrest"] = maxi(0, int(p.get("unrest", 0)) - 8)
+			else:
+				treasury += 8
+	p["stability"] = clampi(int(p.get("satisfaction", 50)) - int(p.get("unrest", 0)) / 4, 0, 100)
+	provinces[index] = p
+	active_empire_event.clear()
+	empire_event_cooldown = 2
+	_refresh_empire_event_panel()
+	_refresh_governance_panel()
+	_update_hud()
+	_save_game(false)
+
 func _save_game(show_message: bool = true) -> void:
 	var save := ConfigFile.new()
 	save.set_value("economy", "wood", wood)
@@ -1772,6 +1889,8 @@ func _save_game(show_message: bool = true) -> void:
 	save.set_value("empire", "provinces", provinces)
 	save.set_value("empire", "treasury", treasury)
 	save.set_value("empire", "governance_cycle", governance_cycle)
+	save.set_value("empire", "active_event", active_empire_event)
+	save.set_value("empire", "event_cooldown", empire_event_cooldown)
 	save.set_value("diplomacy", "states", diplomacy)
 	save.set_value("diplomacy", "reinforcements_spawned", allied_reinforcements_spawned)
 	var positions: Array[Vector3] = []
@@ -1823,6 +1942,8 @@ func _load_game() -> void:
 	provinces = save.get_value("empire", "provinces", provinces)
 	treasury = int(save.get_value("empire", "treasury", treasury))
 	governance_cycle = int(save.get_value("empire", "governance_cycle", governance_cycle))
+	active_empire_event = save.get_value("empire", "active_event", {})
+	empire_event_cooldown = int(save.get_value("empire", "event_cooldown", 0))
 	_ensure_governance_data()
 	diplomacy = save.get_value("diplomacy", "states", diplomacy)
 	allied_reinforcements_spawned = bool(save.get_value("diplomacy", "reinforcements_spawned", false))
@@ -1831,6 +1952,7 @@ func _load_game() -> void:
 	_refresh_province_panel()
 	_refresh_diplomacy_panel()
 	_refresh_governance_panel()
+	_refresh_empire_event_panel()
 	var positions: Array = save.get_value("army", "player_positions", [])
 	for i in range(mini(positions.size(), units.size())):
 		if positions[i] is Vector3:

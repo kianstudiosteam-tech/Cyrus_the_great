@@ -162,6 +162,9 @@ func _ready() -> void:
 	_update_hud()
 
 func _build_world() -> void:
+	if campaign_chapter == 4:
+		_build_eastern_frontier_map()
+		return
 	if campaign_chapter == 1:
 		_build_adolescent_map()
 		return
@@ -648,6 +651,122 @@ func _build_youth_map() -> void:
 	_spawn_npc("آریارمنه", "دیده‌بان دژ", Vector3(-39, 0, -10), ["از فراز این بلندی، راه‌های دوردست دیده می‌شوند.", "برای آرامش آبادی‌ها باید راه و انبار آذوقه را سامان دهیم."])
 	_spawn_npc("سپاکو", "بزرگ آبادی", Vector3(26, 0, 15), ["مردم از تو آبادانی می‌خواهند؛ نه فقط وعده‌های بزرگ.", "اگر چوب و نیروی کار فراهم شود، می‌توانیم جایگاه دیده‌بانی بسازیم."])
 	_spawn_npc("مِهران", "کاروان‌سالار", Vector3(3, 0, -30), ["کاروان‌ها از چند آبادی می‌گذرند و خبرهای تازه می‌آورند.", "راه امن، بازار پررونق و انبار پُر، به هم وابسته‌اند."])
+
+
+# Chapter five: an artistic eastern frontier route inspired by Parthia and Hyrcania.
+# The exact sequence and borders of Cyrus's eastern expansion remain historically uncertain.
+func _build_eastern_frontier_map() -> void:
+	var map_root := Node3D.new()
+	map_root.name = "ChapterFiveEasternFrontier"
+	add_child(map_root)
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-46, -31, 0)
+	sun.light_energy = 1.5
+	seasonal_light = sun
+	add_child(sun)
+	var ground := MeshInstance3D.new()
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(250, 210)
+	ground.mesh = plane
+	var earth := StandardMaterial3D.new()
+	earth.albedo_color = Color("#a18b68")
+	earth.roughness = 1.0
+	ground.material_override = earth
+	kingdom_ground_material = earth
+	add_child(ground)
+	var floor_body := StaticBody3D.new()
+	var floor_collision := CollisionShape3D.new()
+	var floor_shape := BoxShape3D.new()
+	floor_shape.size = Vector3(250, 0.2, 210)
+	floor_collision.shape = floor_shape
+	floor_collision.position.y = -0.12
+	floor_body.add_child(floor_collision)
+	add_child(floor_body)
+
+	# A broad river and a guarded crossing divide the route.
+	var river := MeshInstance3D.new()
+	var river_mesh := PlaneMesh.new()
+	river_mesh.size = Vector2(17, 190)
+	river.mesh = river_mesh
+	river.position = Vector3(38, 0.035, 0)
+	var water := StandardMaterial3D.new()
+	water.albedo_color = Color("#3d7882")
+	water.roughness = 0.24
+	river.material_override = water
+	add_child(river)
+	var bridge := MeshInstance3D.new()
+	var bridge_mesh := BoxMesh.new()
+	bridge_mesh.size = Vector3(23, 0.7, 8)
+	bridge.mesh = bridge_mesh
+	bridge.position = Vector3(38, 0.42, 24)
+	var bridge_mat := StandardMaterial3D.new()
+	bridge_mat.albedo_color = Color("#62472f")
+	bridge.material_override = bridge_mat
+	add_child(bridge)
+
+	# Distant rocky ridges frame the eastern caravan valley.
+	for i in range(18):
+		var ridge := MeshInstance3D.new()
+		var mound := SphereMesh.new()
+		mound.radius = 1.0
+		mound.height = 2.0
+		ridge.mesh = mound
+		ridge.scale = Vector3(8.0 + float(i % 3) * 2.0, 2.0 + float(i % 4), 6.0)
+		ridge.position = Vector3(-108.0 + float(i % 9) * 25.0, 1.0, -91.0 if i < 9 else 91.0)
+		var rock := StandardMaterial3D.new()
+		rock.albedo_color = Color("#756b56")
+		ridge.material_override = rock
+		add_child(ridge)
+
+	# Caravan road, a small settlement, a watch post and a waystation.
+	var road := MeshInstance3D.new()
+	var road_mesh := BoxMesh.new()
+	road_mesh.size = Vector3(180, 0.08, 5.5)
+	road.mesh = road_mesh
+	road.position = Vector3(-2, 0.06, -16)
+	var road_mat := StandardMaterial3D.new()
+	road_mat.albedo_color = Color("#c2a77a")
+	road.material_override = road_mat
+	add_child(road)
+	_add_building(Vector3(-62, 0, -28), Vector3(15, 6, 13), Color("#806044"), "پایگاه راه")
+	_add_building(Vector3(-18, 0, 22), Vector3(13, 4, 10), Color("#92704d"), "آبادی گذرگاه")
+	_add_building(Vector3(65, 0, -30), Vector3(12, 5, 11), Color("#73583d"), "برج دیده‌بانی")
+	_add_building(Vector3(83, 0, 34), Vector3(15, 4, 12), Color("#8a6a49"), "کاروان‌سرای شرقی")
+	_add_well(Vector3(-12, 0, 39))
+	_add_farmland(Vector3(-38, 0.06, 52))
+	_add_farmland(Vector3(-58, 0.06, 48))
+
+	for i in range(54):
+		var x := float((i * 37) % 226) - 113.0
+		var z := float((i * 59) % 188) - 94.0
+		if abs(x - 38.0) < 13.0 or (abs(z + 16.0) < 7.0 and abs(x) < 95.0):
+			continue
+		if abs(x + 62.0) < 18.0 and abs(z + 28.0) < 17.0:
+			continue
+		_add_tree_decoration(Vector3(x, 0, z))
+
+	_spawn_resource("wood", Vector3(-94, 0, 22), 700)
+	_spawn_resource("wood", Vector3(-88, 0, 34), 700)
+	_spawn_resource("wood", Vector3(-78, 0, 42), 700)
+	_spawn_resource("wood", Vector3(-70, 0, 29), 700)
+	_spawn_resource("stone", Vector3(93, 0, -68), 700)
+	_spawn_resource("stone", Vector3(101, 0, -58), 700)
+	_spawn_resource("stone", Vector3(88, 0, -78), 700)
+	_spawn_resource("food", Vector3(-43, 0, 65), 600)
+	_spawn_resource("food", Vector3(-32, 0, 68), 600)
+
+	_spawn_npc("وَرزین", "راهنمای راه‌های شرقی", Vector3(-48, 0, -10), ["راه از اینجا به دشت‌های دور می‌رسد؛ آب و آذوقه باید پیش از حرکت آماده باشد.", "کاروان‌ها از گذرگاه می‌گذرند؛ نگهبانی و شناخت راه، امنیت سفر را بیشتر می‌کند."])
+	_spawn_npc("آرتا", "بزرگ آبادی", Vector3(-7, 0, 15), ["مردم آبادی به چاه، انبار و راهی امن نیاز دارند.", "اگر کاروان‌سرا و دیده‌بانی آباد شوند، دادوستد رونق می‌گیرد."])
+	_spawn_npc("مِهرک", "کاروان‌سالار", Vector3(76, 0, 22), ["از سرزمین‌های دور خبرهایی می‌رسد؛ اما راه و زمان سفر همیشه یکسان نیست.", "پیش از گسترش راه‌ها، باید گذرگاه و نگهبانان را آماده کنیم."])
+	_spawn_npc("دادویه", "نگهبان گذرگاه", Vector3(49, 0, 36), ["این رود راه کاروان‌ها را دشوار می‌کند؛ پل باید امن و استوار بماند.", "دیده‌بانی در بلندی، رفت‌وآمد را بهتر زیر نظر می‌گیرد."])
+
+	var marker := Label3D.new()
+	marker.name = "EasternFrontierRegionLabel"
+	marker.text = "راه‌های شرقی | بازآفرینی جغرافیایی"
+	marker.position = Vector3(-5, 8, -76)
+	marker.font_size = 48
+	marker.modulate = Color("#f2dfb8")
+	add_child(marker)
 
 # Kingdom chapter map, city economy and province council are covered by headless smoke tests.
 func _build_kingdom_map() -> void:
@@ -2074,6 +2193,9 @@ func add_resource(kind: String, amount: int) -> void:
 			if campaign_chapter == 2 and mission_step == 1 and wood_gathered >= 100:
 				mission_step = 2
 				message_label.text = "چوب کافی فراهم شد؛ حالا جایگاه دیده‌بانی بساز."
+			if campaign_chapter == 4 and mission_step == 1 and wood_gathered >= 120:
+				mission_step = 2
+				message_label.text = "چوب کافی فراهم شد؛ اکنون در کنار راه کاروان‌ها یک جایگاه دیده‌بانی بساز."
 		"stone":
 			stone += amount
 			stone_gathered += amount
@@ -2088,6 +2210,12 @@ func add_resource(kind: String, amount: int) -> void:
 	_update_hud()
 
 func _mission_text() -> String:
+	if campaign_chapter == 4:
+		match mission_step:
+			0: return "فصل پنجم: با سه نفر از راهنمایان و ساکنان گذرگاه گفت‌وگو کن (%d/3)" % talked_to.size()
+			1: return "فصل پنجم: ۱۲۰ واحد چوب برای آماده‌سازی پایگاه راه گردآوری کن (%d/120)" % wood_gathered
+			2: return "فصل پنجم: در کنار مسیر کاروان‌ها یک جایگاه دیده‌بانی بساز (%d/1)" % maxi(0, watchposts_built - 1)
+			_: return "فصل پنجم کامل شد؛ راه‌های شرقی برای رفت‌وآمد کاروان‌ها آماده‌ترند."
 	if campaign_chapter == 1:
 		match mission_step:
 			0: return "فصل دوم: با دو نفر از ساکنان مسیر گفت‌وگو کن (%d/2)" % talked_to.size()
@@ -2119,8 +2247,9 @@ func _update_hud() -> void:
 	if hud_label == null:
 		return
 	if campaign_button != null and is_instance_valid(campaign_button):
-		campaign_button.visible = campaign_chapter < 3 and mission_step >= 3
-		campaign_button.text = "ادامهٔ داستان: ورود به پادشاهی" if campaign_chapter == 2 else ("ادامهٔ داستان: ورود به جوانی" if campaign_chapter == 1 else "ادامهٔ داستان: ورود به نوجوانی")
+		campaign_button.visible = (campaign_chapter < 3 and mission_step >= 3) or (campaign_chapter == 3 and mission_step == 4)
+		campaign_button.disabled = false
+		campaign_button.text = "ادامهٔ داستان: فصل پنجم — راه‌های شرقی" if campaign_chapter == 3 else ("ادامهٔ داستان: ورود به پادشاهی" if campaign_chapter == 2 else ("ادامهٔ داستان: ورود به جوانی" if campaign_chapter == 1 else "ادامهٔ داستان: ورود به نوجوانی"))
 	var workers := 0
 	var living_enemies := 0
 	for enemy in enemy_units:
@@ -2129,7 +2258,7 @@ func _update_hud() -> void:
 	for unit in units:
 		if unit.is_worker:
 			workers += 1
-	var age_label := "پادشاهی کوروش" if campaign_chapter >= 3 else ("جوانی کوروش" if campaign_chapter == 2 else ("نوجوانی کوروش" if campaign_chapter == 1 else "کودکی کوروش"))
+	var age_label := "کارزارهای شرقی کوروش" if campaign_chapter == 4 else ("پادشاهی کوروش" if campaign_chapter >= 3 else ("جوانی کوروش" if campaign_chapter == 2 else ("نوجوانی کوروش" if campaign_chapter == 1 else "کودکی کوروش")))
 	var season_label := " | فصل: %s | هوا: %s" % [SEASON_NAMES[season_index], WEATHER_NAMES.get(current_weather, "آفتابی")] if campaign_chapter >= 3 else ""
 	var festival_label := " | جشن: %s" % FESTIVAL_NAMES.get(festival_id, "") if not festival_id.is_empty() else ""
 	var delegation_label := " | هیئت‌ها: پذیرفته‌شده" if delegation_welcomed else (" | هیئت‌ها: آمادهٔ پذیرش (I)" if delegation_system != null and str(delegation_system.get("arrival_stage")) == "awaiting_welcome" else " | هیئت‌ها: در راه" if delegation_system != null else "")
@@ -2507,14 +2636,7 @@ func _select_at(screen: Vector2) -> void:
 			npc_dist = d
 			best_npc = npc
 	if best_npc != null:
-		message_label.text = best_npc.speak()
-		if not talked_to.has(best_npc.character_name):
-			talked_to[best_npc.character_name] = true
-			if mission_step == 0 and talked_to.size() >= (3 if campaign_chapter == 3 else (2 if campaign_chapter >= 1 else 3)):
-				mission_step = 1
-				message_label.text += "\\n" + ("مأموریت تازه: ۱۴۰ واحد سنگ برای ساخت دیوان فراهم کن." if campaign_chapter == 3 else ("مأموریت تازه: ۱۰۰ واحد چوب برای جایگاه دیده‌بانی گردآوری کن." if campaign_chapter == 2 else ("مأموریت تازه: ۸۰ واحد سنگ از تپه‌ها گردآوری کن." if campaign_chapter == 1 else "مأموریت تازه: برای آبادانی روستا ۵۰ واحد چوب گردآوری کن.")))
-		_save_game(false)
-		_update_hud()
+		_record_npc_conversation(best_npc)
 		return
 	var best: CyrusRTSUnit = null
 	var best_distance := 42.0
@@ -2529,6 +2651,19 @@ func _select_at(screen: Vector2) -> void:
 	if best != null and not selected_units.has(best):
 		selected_units.append(best)
 		best.set_selected(true)
+	_update_hud()
+
+
+func _record_npc_conversation(npc: CyrusVillageNPC) -> void:
+	message_label.text = npc.speak()
+	if not talked_to.has(npc.character_name):
+		talked_to[npc.character_name] = true
+		var required_talks := 3 if campaign_chapter == 0 or campaign_chapter == 3 or campaign_chapter == 4 else 2
+		if mission_step == 0 and talked_to.size() >= required_talks:
+			mission_step = 1
+			var next_task := "۱۴۰ واحد سنگ برای ساخت دیوان فراهم کن." if campaign_chapter == 3 else ("۱۲۰ واحد چوب برای آماده‌سازی پایگاه راه گردآوری کن." if campaign_chapter == 4 else ("۱۰۰ واحد چوب برای جایگاه دیده‌بانی گردآوری کن." if campaign_chapter == 2 else ("۸۰ واحد سنگ از تپه‌ها گردآوری کن." if campaign_chapter == 1 else "برای آبادانی روستا ۵۰ واحد چوب گردآوری کن.")))
+			message_label.text += "\\nمأموریت تازه: " + next_task
+	_save_game(false)
 	_update_hud()
 
 func _select_box(box: Rect2) -> void:
@@ -2640,6 +2775,9 @@ func _place_building(point: Vector3) -> void:
 		if campaign_chapter == 2 and mission_step == 2:
 			mission_step = 3
 			message_label.text = "مأموریت فصل سوم کامل شد؛ جایگاه دیده‌بانی برپا شد."
+		if campaign_chapter == 4 and mission_step == 2:
+			mission_step = 3
+			message_label.text = "فصل پنجم کامل شد؛ پایگاه راه‌های شرقی آماده است."
 	elif build_mode == "market":
 		if wood < 120 or stone < 80:
 			message_label.text = "برای بازار به 120 چوب و 80 سنگ نیاز داری."
@@ -2728,7 +2866,11 @@ func _clear_selection() -> void:
 	_update_hud()
 
 func _advance_campaign() -> void:
-	if campaign_chapter >= 3 or mission_step < 3:
+	if campaign_chapter >= 4:
+		return
+	if campaign_chapter == 3 and mission_step != 4:
+		return
+	if campaign_chapter < 3 and mission_step < 3:
 		return
 	campaign_chapter += 1
 	markets_built = 0

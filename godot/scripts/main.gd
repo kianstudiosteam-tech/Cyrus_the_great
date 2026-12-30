@@ -795,7 +795,7 @@ func _diplomacy_trade(index: int) -> void:
 	wood -= 40
 	state["trade"] = true
 	diplomacy[index] = state
-	_apply_diplomacy_change(index, 12, 0, 8)
+	_apply_diplomacy_change(index, 13, 0, 8)
 	message_label.text = "فرستادگان %s پیمان بازرگانی را پذیرفتند؛ از این پس هر چرخهٔ اقتصاد درآمدی به شهر می‌رسد." % state.get("name", "آن دربار")
 
 func _diplomacy_pact(index: int) -> void:

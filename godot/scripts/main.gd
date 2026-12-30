@@ -2291,7 +2291,7 @@ func _spawn_eastern_escort_wave() -> void:
 		add_child(enemy)
 		enemy.position = Vector3(94.0 + float(index % 3) * 2.5, 0, -25.0 + float(index / 3) * 5.0)
 		enemy.defeated.connect(_on_kingdom_battle_unit_defeated)
-		enemy.set_siege_objective(Vector3(70, 0, -16))
+		enemy.set_siege_objective(Vector3(70, 0, -16), "eastern_escort")
 		battle_units.append(enemy)
 		enemy_units.append(enemy)
 

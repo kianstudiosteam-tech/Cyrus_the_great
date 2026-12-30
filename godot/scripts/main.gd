@@ -911,6 +911,143 @@ func _support_province(index: int) -> void:
 	_refresh_province_panel()
 	_update_hud()
 
+
+func _ensure_governance_data() -> void:
+	for i in range(provinces.size()):
+		var p: Dictionary = provinces[i]
+		p["governor"] = str(p.get("governor", GOVERNOR_CANDIDATES[i % GOVERNOR_CANDIDATES.size()]))
+		p["satisfaction"] = clampi(int(p.get("satisfaction", p.get("stability", 65))), 0, 100)
+		p["unrest"] = clampi(int(p.get("unrest", 100 - int(p["satisfaction"]))), 0, 100)
+		p["tax_rate"] = clampi(int(p.get("tax_rate", 10)), 5, 25)
+		p["petition_pending"] = bool(p.get("petition_pending", false))
+		p["petition_kind"] = str(p.get("petition_kind", ""))
+		p["petition_clock"] = int(p.get("petition_clock", 0))
+		provinces[i] = p
+
+func _refresh_governance_panel() -> void:
+	if governance_list == null:
+		return
+	for child in governance_list.get_children():
+		child.queue_free()
+	for i in range(provinces.size()):
+		var p: Dictionary = provinces[i]
+		var section := VBoxContainer.new()
+		var info := Label.new()
+		info.text = "%s | والی: %s | رضایت: %d | ناآرامی: %d | مالیات: %d%%" % [p.get("name", "قلمرو"), p.get("governor", "بدون والی"), int(p.get("satisfaction", 0)), int(p.get("unrest", 0)), int(p.get("tax_rate", 10))]
+		section.add_child(info)
+		var row := HBoxContainer.new()
+		var appoint := Button.new()
+		appoint.text = "انتصاب والی تازه"
+		var idx := i
+		appoint.pressed.connect(func(): _appoint_governor(idx))
+		row.add_child(appoint)
+		var lower := Button.new()
+		lower.text = "کاهش مالیات"
+		lower.pressed.connect(func(): _change_tax(idx, -5))
+		row.add_child(lower)
+		var raise := Button.new()
+		raise.text = "افزایش مالیات"
+		raise.pressed.connect(func(): _change_tax(idx, 5))
+		row.add_child(raise)
+		section.add_child(row)
+		var petition := Label.new()
+		petition.text = ("دادخواست: " + ("کمبود آذوقه" if str(p.get("petition_kind", "")) == "food" else "مرمت راه‌ها")) if bool(p.get("petition_pending", false)) else "دادخواست تازه‌ای در انتظار نیست."
+		section.add_child(petition)
+		var answer := HBoxContainer.new()
+		var yes := Button.new()
+		yes.text = "پذیرش دادخواست"
+		yes.disabled = not bool(p.get("petition_pending", false))
+		yes.pressed.connect(func(): _answer_petition(idx, true))
+		answer.add_child(yes)
+		var no := Button.new()
+		no.text = "رد دادخواست"
+		no.disabled = not bool(p.get("petition_pending", false))
+		no.pressed.connect(func(): _answer_petition(idx, false))
+		answer.add_child(no)
+		section.add_child(answer)
+		governance_list.add_child(section)
+
+func _appoint_governor(index: int) -> void:
+	if index < 0 or index >= provinces.size(): return
+	var p: Dictionary = provinces[index]
+	var old_index := GOVERNOR_CANDIDATES.find(str(p.get("governor", "")))
+	p["governor"] = GOVERNOR_CANDIDATES[(old_index + 1) % GOVERNOR_CANDIDATES.size()]
+	p["satisfaction"] = mini(100, int(p.get("satisfaction", 50)) + 4)
+	p["unrest"] = maxi(0, int(p.get("unrest", 50)) - 4)
+	provinces[index] = p
+	message_label.text = "%s والی %s شد؛ رضایت مردم اندکی بهتر شد." % [p["governor"], p.get("name", "قلمرو")]
+	_save_game(false)
+	_refresh_governance_panel()
+	_update_hud()
+
+func _change_tax(index: int, amount: int) -> void:
+	if index < 0 or index >= provinces.size(): return
+	var p: Dictionary = provinces[index]
+	var rate := clampi(int(p.get("tax_rate", 10)) + amount, 5, 25)
+	p["tax_rate"] = rate
+	provinces[index] = p
+	message_label.text = "نرخ مالیات %s اکنون %d درصد است." % [p.get("name", "قلمرو"), rate]
+	_save_game(false)
+	_refresh_governance_panel()
+	_update_hud()
+
+func _answer_petition(index: int, accepted: bool) -> void:
+	if index < 0 or index >= provinces.size(): return
+	var p: Dictionary = provinces[index]
+	if not bool(p.get("petition_pending", false)): return
+	if accepted:
+		if str(p.get("petition_kind", "")) == "food":
+			if food < 25: message_label.text = "برای این دادخواست به ۲۵ آذوقه نیاز داری."; return
+			food -= 25
+		else:
+			if wood < 20: message_label.text = "برای مرمت راه‌ها به ۲۰ چوب نیاز داری."; return
+			wood -= 20
+		p["satisfaction"] = mini(100, int(p.get("satisfaction", 50)) + 12)
+		p["unrest"] = maxi(0, int(p.get("unrest", 0)) - 12)
+		p["stability"] = mini(100, int(p.get("stability", 50)) + 8)
+		message_label.text = "دادخواست %s پذیرفته شد." % p.get("name", "قلمرو")
+	else:
+		p["satisfaction"] = maxi(0, int(p.get("satisfaction", 50)) - 10)
+		p["unrest"] = mini(100, int(p.get("unrest", 0)) + 15)
+		p["stability"] = maxi(0, int(p.get("stability", 50)) - 8)
+		message_label.text = "دادخواست %s رد شد و نارضایتی افزایش یافت." % p.get("name", "قلمرو")
+	p["petition_pending"] = false
+	p["petition_kind"] = ""
+	provinces[index] = p
+	_save_game(false)
+	_refresh_governance_panel()
+	_update_hud()
+
+func _governance_tick() -> void:
+	for i in range(provinces.size()):
+		var p: Dictionary = provinces[i]
+		var tax := int(p.get("tax_rate", 10))
+		treasury += int(tax / 5)
+		if tax >= 20:
+			p["satisfaction"] = maxi(0, int(p.get("satisfaction", 50)) - 2)
+			p["unrest"] = mini(100, int(p.get("unrest", 0)) + 3)
+		elif tax <= 10:
+			p["satisfaction"] = mini(100, int(p.get("satisfaction", 50)) + 1)
+			p["unrest"] = maxi(0, int(p.get("unrest", 0)) - 1)
+		var clock := int(p.get("petition_clock", 0)) + 1
+		p["petition_clock"] = clock
+		if clock >= 3 and not bool(p.get("petition_pending", false)):
+			p["petition_pending"] = true
+			p["petition_kind"] = "food" if (i + governance_cycle) % 2 == 0 else "roads"
+			p["petition_clock"] = 0
+			message_label.text = "دادخواست تازه‌ای از مردم %s به دیوان رسیده است." % p.get("name", "قلمرو")
+		if int(p.get("unrest", 0)) >= 80:
+			p["unrest"] = 42
+			p["satisfaction"] = maxi(0, int(p.get("satisfaction", 50)) - 18)
+			p["stability"] = maxi(0, int(p.get("stability", 50)) - 20)
+			treasury = maxi(0, treasury - 20)
+			message_label.text = "در %s شورش اداری رخ داد؛ درآمد مختل و ثبات کاهش یافت." % p.get("name", "قلمرو")
+		p["stability"] = clampi(int(p.get("satisfaction", 50)) - int(p.get("unrest", 0)) / 4, 0, 100)
+		provinces[i] = p
+	governance_cycle += 1
+	_refresh_governance_panel()
+	_save_game(false)
+
 func _add_pan_button(parent: GridContainer, caption: String, direction: Vector2) -> void:
 	var button := Button.new()
 	button.text = caption

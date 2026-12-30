@@ -1369,7 +1369,12 @@ func _refresh_diplomacy_panel() -> void:
 		var state: Dictionary = diplomacy[i]
 		var section := VBoxContainer.new()
 		var status := Label.new()
-		var relation_text := "متحد" if bool(state.get("alliance", false)) else ("پیمان عدم تعرض" if bool(state.get("pact", false)) else ("رابطهٔ تجاری" if bool(state.get("trade", false)) else "بدون پیمان"))
+		var territory_controlled := false
+		for province in provinces:
+			if str(province.get("name", "")) == str(state.get("name", "")) and str(province.get("ownership", "independent")) == "cyrus":
+				territory_controlled = true
+				break
+		var relation_text := "زیر فرمان شاهنشاهی" if territory_controlled else ("متحد" if bool(state.get("alliance", false)) else ("پیمان عدم تعرض" if bool(state.get("pact", false)) else ("رابطهٔ تجاری" if bool(state.get("trade", false)) else "بدون پیمان")))
 		var effects: Array[String] = []
 		if bool(state.get("trade", false)):
 			effects.append("درآمد دوره‌ای: ۴ چوب و ۳ آذوقه")
@@ -1383,19 +1388,19 @@ func _refresh_diplomacy_panel() -> void:
 		var actions := HBoxContainer.new()
 		var trade_button := Button.new()
 		trade_button.text = "پیشنهاد تجارت (۴۰ چوب)"
-		trade_button.disabled = bool(state.get("trade", false))
+		trade_button.disabled = territory_controlled or bool(state.get("trade", false))
 		var trade_index := i
 		trade_button.pressed.connect(func(): _diplomacy_trade(trade_index))
 		actions.add_child(trade_button)
 		var pact_button := Button.new()
 		pact_button.text = "عدم تعرض (۳۵ آذوقه)"
-		pact_button.disabled = bool(state.get("pact", false))
+		pact_button.disabled = territory_controlled or bool(state.get("pact", false))
 		var pact_index := i
 		pact_button.pressed.connect(func(): _diplomacy_pact(pact_index))
 		actions.add_child(pact_button)
 		var alliance_button := Button.new()
 		alliance_button.text = "پیشنهاد اتحاد (۷۰ آذوقه، ۵۰ سنگ)"
-		alliance_button.disabled = bool(state.get("alliance", false)) or int(state.get("relation", 0)) < 70
+		alliance_button.disabled = territory_controlled or bool(state.get("alliance", false)) or int(state.get("relation", 0)) < 70
 		var alliance_index := i
 		alliance_button.pressed.connect(func(): _diplomacy_alliance(alliance_index))
 		actions.add_child(alliance_button)

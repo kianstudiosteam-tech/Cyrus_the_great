@@ -85,6 +85,32 @@ func _test_ending_sequence() -> void:
 	_expect(str(ending.get("presentation", {}).get("death_representation", "")).contains("خارج از قاب"), "Death should be implied off-screen without graphic depiction")
 	_expect(str(ending.get("closing_card", {}).get("creator_credit", "")).contains("محمد کیان ابروی"), "Finale should retain the requested creator credit")
 
+
+func _test_chapter_five(world: Node) -> void:
+	var previous_npc_count := world.get("npcs").size()
+	var previous_resource_count := world.get("resources_nodes").size()
+	world.set("campaign_chapter", 4)
+	world.call("_build_eastern_frontier_map")
+	_expect(world.get_node_or_null("ChapterFiveEasternFrontier") != null, "Chapter five should build its own eastern frontier map")
+	_expect(world.get("npcs").size() >= previous_npc_count + 4, "Chapter five should introduce four local story characters")
+	_expect(world.get("resources_nodes").size() >= previous_resource_count + 8, "Chapter five should provide wood, stone and food resource nodes")
+	world.set("talked_to", {})
+	world.set("mission_step", 0)
+	var chapter_five_npcs: Array = world.get("npcs")
+	for index in range(previous_npc_count, mini(previous_npc_count + 3, chapter_five_npcs.size())):
+		world.call("_record_npc_conversation", chapter_five_npcs[index])
+	_expect(world.get("mission_step") == 1, "Speaking with three eastern-route characters should unlock the supply objective")
+	world.set("wood_gathered", 0)
+	world.call("add_resource", "wood", 120)
+	_expect(world.get("mission_step") == 2, "Gathering 120 wood should unlock the watchpost construction objective")
+	world.set("wood", 300)
+	world.set("stone", 100)
+	world.set("watchposts_built", 0)
+	world.set("build_mode", "watchpost")
+	world.call("_place_building", Vector3(53, 0, 49))
+	_expect(world.get("mission_step") == 3, "Building the eastern watchpost should complete chapter five")
+	_expect(world.call("_mission_text").contains("فصل پنجم کامل شد"), "Chapter five completion should be reflected in the mission HUD")
+
 func _run_smoke_test() -> void:
 	_test_historical_timeline()
 	_test_ending_sequence()
@@ -596,9 +622,10 @@ func _run_smoke_test() -> void:
 	_expect(world.get("warfare_list").get_child_count() >= 4, "The warfare panel should render a schematic three-territory map")
 	world.call("_refresh_province_panel")
 	world.call("_refresh_governance_panel")
+	_test_chapter_five(world)
 
 	if failed:
 		quit(1)
 	else:
-		print("Kingdom chapter, persistence, army command and story battle smoke tests passed")
+		print("Campaign chapters, chapter-five progression, persistence, army command and story battle smoke tests passed")
 		quit(0)

@@ -32,6 +32,12 @@ var festival_animation_clock := 0.0
 var delegation_system: Node3D
 var delegation_welcomed := false
 var delegation_reward_claimed := false
+var eastern_caravan: Node3D
+var eastern_caravan_wheels: Array[MeshInstance3D] = []
+var eastern_caravan_progress := 0.0
+var eastern_caravan_arrived := false
+var eastern_caravan_received := false
+const EASTERN_CARAVAN_SPEED := 7.5
 const FESTIVAL_PROCESSION_ROUTE: Array[Vector3] = [Vector3(-6, 0, 17), Vector3(-3, 0, 10), Vector3(4, 0, 8), Vector3(13, 0, 10), Vector3(21, 0, 17), Vector3(17, 0, 26), Vector3(8, 0, 29), Vector3(-1, 0, 25)]
 const FESTIVAL_NAMES: Dictionary = {"nowruz":"نوروز", "mehrgan":"مهرگان", "harvest":"جشن برداشت محصول"}
 const FESTIVAL_NOTES: Dictionary = {
@@ -698,7 +704,7 @@ func _build_eastern_frontier_map() -> void:
 	var bridge_mesh := BoxMesh.new()
 	bridge_mesh.size = Vector3(23, 0.7, 8)
 	bridge.mesh = bridge_mesh
-	bridge.position = Vector3(38, 0.42, 24)
+	bridge.position = Vector3(38, 0.42, -16)
 	var bridge_mat := StandardMaterial3D.new()
 	bridge_mat.albedo_color = Color("#62472f")
 	bridge.material_override = bridge_mat
@@ -767,6 +773,93 @@ func _build_eastern_frontier_map() -> void:
 	marker.font_size = 48
 	marker.modulate = Color("#f2dfb8")
 	add_child(marker)
+	_create_eastern_caravan()
+
+func _create_eastern_caravan() -> void:
+	eastern_caravan = Node3D.new()
+	eastern_caravan.name = "EasternTradeCaravan"
+	add_child(eastern_caravan)
+	var wagon := MeshInstance3D.new()
+	var wagon_mesh := BoxMesh.new()
+	wagon_mesh.size = Vector3(3.2, 0.7, 2.0)
+	wagon.mesh = wagon_mesh
+	wagon.position = Vector3(0, 1.15, 0)
+	var wood_mat := StandardMaterial3D.new()
+	wood_mat.albedo_color = Color("#68462d")
+	wood_mat.roughness = 0.9
+	wagon.material_override = wood_mat
+	eastern_caravan.add_child(wagon)
+	for crate_index in range(3):
+		var crate := MeshInstance3D.new()
+		var crate_mesh := BoxMesh.new()
+		crate_mesh.size = Vector3(0.8, 0.8, 0.75)
+		crate.mesh = crate_mesh
+		crate.position = Vector3(-0.75 + float(crate_index) * 0.8, 1.85, 0)
+		var cargo_mat := StandardMaterial3D.new()
+		cargo_mat.albedo_color = Color("#b18a50") if crate_index != 1 else Color("#8c6842")
+		crate.material_override = cargo_mat
+		eastern_caravan.add_child(crate)
+	eastern_caravan_wheels.clear()
+	for side in [-1.0, 1.0]:
+		var wheel := MeshInstance3D.new()
+		var wheel_mesh := CylinderMesh.new()
+		wheel_mesh.top_radius = 0.58
+		wheel_mesh.bottom_radius = 0.58
+		wheel_mesh.height = 0.22
+		wheel.mesh = wheel_mesh
+		wheel.rotation_degrees.x = 90
+		wheel.position = Vector3(0, 0.62, side * 1.05)
+		var wheel_mat := StandardMaterial3D.new()
+		wheel_mat.albedo_color = Color("#493626")
+		wheel.material_override = wheel_mat
+		eastern_caravan.add_child(wheel)
+		eastern_caravan_wheels.append(wheel)
+	var front_beam := MeshInstance3D.new()
+	var beam_mesh := BoxMesh.new()
+	beam_mesh.size = Vector3(1.7, 0.22, 0.25)
+	front_beam.mesh = beam_mesh
+	front_beam.position = Vector3(1.9, 0.72, 0)
+	front_beam.material_override = wood_mat
+	eastern_caravan.add_child(front_beam)
+	eastern_caravan_progress = clampf(eastern_caravan_progress, 0.0, 1.0)
+	eastern_caravan.position = Vector3(lerpf(-101.0, 99.0, eastern_caravan_progress), 0, -16)
+	eastern_caravan.visible = not eastern_caravan_received
+
+func _update_eastern_caravan(delta: float) -> void:
+	if eastern_caravan == null or not is_instance_valid(eastern_caravan) or eastern_caravan_arrived or eastern_caravan_received:
+		return
+	if mission_step < 3:
+		return
+	eastern_caravan_progress = minf(1.0, eastern_caravan_progress + (EASTERN_CARAVAN_SPEED * delta / 200.0))
+	eastern_caravan.position.x = lerpf(-101.0, 99.0, eastern_caravan_progress)
+	for wheel in eastern_caravan_wheels:
+		if is_instance_valid(wheel):
+			wheel.rotate(Vector3.BACK, delta * 4.0)
+	if eastern_caravan_progress >= 1.0:
+		eastern_caravan_arrived = true
+		message_label.text = "کاروان نخست از گذرگاه گذشت و به کاروان‌سرای شرقی رسید. برای استقبال و دریافت محموله، کلید C را بزن."
+		_save_game(false)
+		_update_hud()
+
+func _receive_eastern_caravan() -> void:
+	if campaign_chapter != 4:
+		message_label.text = "استقبال از کاروان‌های شرقی در این فصل فعال نیست."
+		return
+	if not eastern_caravan_arrived:
+		message_label.text = "کاروان هنوز به کاروان‌سرا نرسیده است."
+		return
+	if eastern_caravan_received:
+		message_label.text = "محمولهٔ این کاروان پیش‌تر تحویل گرفته شده است."
+		return
+	eastern_caravan_received = true
+	wood += 30
+	food += 45
+	treasury += 15
+	if eastern_caravan != null and is_instance_valid(eastern_caravan):
+		eastern_caravan.visible = false
+	message_label.text = "کاروان پذیرفته شد؛ ۳۰ چوب، ۴۵ آذوقه و ۱۵ واحد به خزانه افزوده شد."
+	_save_game(false)
+	_update_hud()
 
 # Kingdom chapter map, city economy and province council are covered by headless smoke tests.
 func _build_kingdom_map() -> void:
@@ -2215,7 +2308,7 @@ func _mission_text() -> String:
 			0: return "فصل پنجم: با سه نفر از راهنمایان و ساکنان گذرگاه گفت‌وگو کن (%d/3)" % talked_to.size()
 			1: return "فصل پنجم: ۱۲۰ واحد چوب برای آماده‌سازی پایگاه راه گردآوری کن (%d/120)" % wood_gathered
 			2: return "فصل پنجم: در کنار مسیر کاروان‌ها یک جایگاه دیده‌بانی بساز (%d/1)" % maxi(0, watchposts_built - 1)
-			_: return "فصل پنجم کامل شد؛ راه‌های شرقی برای رفت‌وآمد کاروان‌ها آماده‌ترند."
+			_: return "فصل پنجم کامل شد؛ " + ("محمولهٔ نخستین کاروان تحویل گرفته شد." if eastern_caravan_received else ("کاروان رسیده است؛ برای استقبال کلید C را بزن." if eastern_caravan_arrived else "کاروان نخست در مسیر گذرگاه است."))
 	if campaign_chapter == 1:
 		match mission_step:
 			0: return "فصل دوم: با دو نفر از ساکنان مسیر گفت‌وگو کن (%d/2)" % talked_to.size()
@@ -2295,6 +2388,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				build_mode = ""
 			KEY_E:
 				_talk_to_nearest()
+			KEY_C:
+				_receive_eastern_caravan()
 			KEY_H:
 				build_mode = "house"
 				message_label.text = "محل ساخت خانه را با کلیک چپ انتخاب کن. هزینه: 60 چوب"
@@ -2549,6 +2644,8 @@ func _configure_precipitation() -> void:
 			weather_particles.emitting = false
 
 func _process(delta: float) -> void:
+	if campaign_chapter == 4:
+		_update_eastern_caravan(delta)
 	if campaign_chapter >= 3:
 		ambient_behavior_clock += delta
 		if ambient_behavior_clock >= 0.5:
@@ -2999,6 +3096,9 @@ func _save_game(show_message: bool = true) -> void:
 	save.set_value("story", "houses_built", houses_built)
 	save.set_value("story", "watchposts_built", watchposts_built)
 	save.set_value("story", "talked_to", talked_to)
+	save.set_value("eastern_route", "caravan_progress", eastern_caravan_progress)
+	save.set_value("eastern_route", "caravan_arrived", eastern_caravan_arrived)
+	save.set_value("eastern_route", "caravan_received", eastern_caravan_received)
 	save.set_value("city", "markets_built", markets_built)
 	save.set_value("city", "granaries_built", granaries_built)
 	save.set_value("city", "royal_halls_built", royal_halls_built)
@@ -3057,6 +3157,13 @@ func _load_game() -> void:
 	houses_built = int(save.get_value("story", "houses_built", houses_built))
 	watchposts_built = int(save.get_value("story", "watchposts_built", watchposts_built))
 	talked_to = save.get_value("story", "talked_to", talked_to)
+	eastern_caravan_progress = clampf(float(save.get_value("eastern_route", "caravan_progress", eastern_caravan_progress)), 0.0, 1.0)
+	eastern_caravan_arrived = bool(save.get_value("eastern_route", "caravan_arrived", eastern_caravan_arrived))
+	eastern_caravan_received = bool(save.get_value("eastern_route", "caravan_received", eastern_caravan_received))
+	if campaign_chapter == 4 and eastern_caravan != null and is_instance_valid(eastern_caravan):
+		eastern_caravan_progress = 1.0 if eastern_caravan_arrived or eastern_caravan_received else eastern_caravan_progress
+		eastern_caravan.position.x = lerpf(-101.0, 99.0, eastern_caravan_progress)
+		eastern_caravan.visible = not eastern_caravan_received
 	markets_built = int(save.get_value("city", "markets_built", markets_built))
 	granaries_built = int(save.get_value("city", "granaries_built", granaries_built))
 	royal_halls_built = int(save.get_value("city", "royal_halls_built", royal_halls_built))

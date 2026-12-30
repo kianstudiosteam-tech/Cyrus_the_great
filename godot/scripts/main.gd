@@ -907,7 +907,9 @@ func _mission_text() -> String:
 			0: return "فصل چهارم: با سه نمایندهٔ شهر گفت‌وگو کن (%d/3)" % talked_to.size()
 			1: return "فصل چهارم: ۱۴۰ واحد سنگ برای ساخت دیوان فراهم کن (%d/140)" % stone_gathered
 			2: return "فصل چهارم: تالار دیوان شاهی را بنا کن (%d/1)" % royal_halls_built
-			3: return "نبرد گذرگاه شمالی: موج %d از ۳ | نیروهای عقب‌رانده‌شده: %d/%d" % [battle_wave, battle_defeated, KINGDOM_BATTLE_TOTAL]
+			3: return "دفاع از کاروان: موج %d از ۳ | دشمنان: %d/%d | سلامت کاروان: %d%%" % [battle_wave, battle_defeated, KINGDOM_BATTLE_TOTAL, convoy_health]
+			4: return "کاروان سالم از گذرگاه عبور کرد؛ مأموریت دفاعی با موفقیت انجام شد."
+			5: return "کاروان آسیب دید و مأموریت دفاعی شکست خورد."
 			_: return "فصل چهارم: گذرگاه شمالی امن شد؛ شهر و قلمرو در آرامش‌اند."
 	if campaign_chapter == 2:
 		match mission_step:

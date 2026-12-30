@@ -1,6 +1,8 @@
 extends Node3D
 class_name CyrusAmbientCityActor
 
+signal work_completed(actor_kind: String)
+
 @export_enum("caravan", "farmer", "guard") var actor_kind := "farmer"
 var route_points: Array[Vector3] = []
 var move_speed := 2.0
@@ -90,6 +92,8 @@ func _process(delta: float) -> void:
 	offset.y = 0.0
 	if offset.length() < 0.9:
 		route_index = (route_index + 1) % route_points.size()
+		if route_index == 0:
+			work_completed.emit(actor_kind)
 		pause_clock = 0.5 if actor_kind == "caravan" else 1.8
 		return
 	var direction := offset.normalized()

@@ -363,6 +363,20 @@ func _run_smoke_test() -> void:
 	_expect(world.get("ambient_trade_runs") == 1, "Caravan delivery count should persist in the local save")
 	_expect(world.get("ambient_harvests") == 1, "Harvest count should persist in the local save")
 
+	# Citizens now exchange short, role-aware conversations when their routes meet.
+	var social_actor = world.get("ambient_city_actors")[0]
+	var social_npc = world.get("npcs")[0]
+	social_actor.global_position = social_npc.global_position
+	var social_before: int = world.get("social_interaction_count")
+	world.call("_try_city_social_interaction")
+	_expect(world.get("social_interaction_count") == social_before + 1, "A nearby citizen and named NPC should trigger a social interaction")
+	_expect(not str(social_actor.get("social_dialogue_text")).is_empty(), "The ambient citizen should receive a dialogue bubble")
+	_expect(not str(social_npc.get("social_dialogue_text")).is_empty(), "The named NPC should receive a reply bubble")
+	world.call("_save_game", false)
+	world.set("social_interaction_count", 0)
+	world.call("_load_game")
+	_expect(world.get("social_interaction_count") == social_before + 1, "Social interaction count should persist after loading")
+
 	# Weather, market and nearby threats now change ambient citizen behavior.
 	if farmer_actor != null:
 		farmer_actor.call("configure_environment", "rain", Vector3(38, 0, -50), Vector3(46, 0, 56), [])

@@ -296,6 +296,26 @@ func _run_smoke_test() -> void:
 	world.call("_apply_seasonal_visuals")
 	_expect(tree_materials[0].albedo_color != winter_foliage, "Tree foliage should change tint between winter and summer")
 
+	# Living city ambience: river shader, chimney smoke and day/night lamps.
+	_expect(world.get("animated_river_material") is ShaderMaterial, "Kingdom river should use an animated water shader")
+	var smoke_emitters: Array = world.get("smoke_emitters")
+	var lantern_lights: Array = world.get("city_lantern_lights")
+	_expect(smoke_emitters.size() == 3, "Kingdom city should create three low-cost chimney smoke emitters")
+	_expect(lantern_lights.size() == 6, "Kingdom city should create six warm lantern lights")
+	world.set("day_clock", 0.5)
+	world.call("_update_city_lighting")
+	_expect(world.call("_daylight_factor") > 0.95, "Midday should produce strong daylight")
+	for lamp in lantern_lights:
+		_expect(not lamp.visible, "Lanterns should be hidden during bright daylight")
+	world.set("day_clock", 0.0)
+	world.call("_update_city_lighting")
+	_expect(world.call("_daylight_factor") < 0.25, "Night should produce low daylight")
+	var any_lamp_on := false
+	for lamp in lantern_lights:
+		if lamp.visible and lamp.light_energy > 0.0:
+			any_lamp_on = true
+	_expect(any_lamp_on, "Lanterns should illuminate the city at night")
+
 	if failed:
 		quit(1)
 	else:

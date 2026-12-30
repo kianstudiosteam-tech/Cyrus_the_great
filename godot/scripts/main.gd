@@ -775,7 +775,18 @@ func _spawn_ambient_actor(kind: String, start: Vector3, route: Array[Vector3], s
 	ambient_city_actors.append(actor)
 
 func _city_social_lines(actor_kind: String, npc_role: String) -> Array[String]:
+	var public_concern := false
+	for province in provinces:
+		if int(province.get("satisfaction", 60)) < 45 or int(province.get("unrest", 0)) > 55:
+			public_concern = true
+			break
+	if food < 30:
+		return ["آذوقه کم شده؛ امیدواریم انبارها و رساندن خوراک به مردم در اولویت باشد.", "مردم دربارهٔ ذخیرهٔ آذوقه و گذراندن روزهای آینده گفت‌وگو می‌کنند."]
+	if public_concern:
+		return ["مردم از تصمیم‌های اخیر نگرانی دارند؛ کاش دادخواست آبادی‌ها زودتر شنیده شود.", "اگر صدای مردم در دیوان شنیده شود، آرامش شهر بیشتر خواهد شد."]
 	if actor_kind == "caravan":
+		if npc_role == "سرپرست بازار" and treasury < 30:
+			return ["خزانهٔ بازار سبک شده؛ شاید وقت سرمایه‌گذاری در راه‌های بازرگانی باشد.", "بار تازه‌ای آورده‌ایم؛ امیدواریم دادوستد به سود مردم باشد."]
 		return ["راه بازرگانی امروز آرام است؛ بازار به رونق افتاده.", "بار تازه‌ای آورده‌ایم؛ امیدواریم دادوستد به سود مردم باشد."]
 	if actor_kind == "farmer":
 		if current_weather in ["rain", "storm", "snow"]:

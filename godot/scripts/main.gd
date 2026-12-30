@@ -51,7 +51,9 @@ var built_structures: Array[Dictionary] = []
 var battle_units: Array[CyrusRTSUnit] = []
 var battle_active := false
 var battle_defeated := 0
-const KINGDOM_BATTLE_TOTAL := 6
+const KINGDOM_BATTLE_WAVES: Array[int] = [4, 5, 6]
+const KINGDOM_BATTLE_TOTAL := 15
+var battle_wave := 1
 
 func _ready() -> void:
 	var saved := ConfigFile.new()
@@ -774,7 +776,8 @@ func get_enemy_units() -> Array[CyrusRTSUnit]:
 func _start_kingdom_battle() -> void:
 	battle_active = true
 	battle_defeated = 0
-	_spawn_kingdom_battle_units(KINGDOM_BATTLE_TOTAL)
+	battle_wave = 1
+	_spawn_kingdom_battle_units(KINGDOM_BATTLE_WAVES[0])
 	_save_game(false)
 	_update_hud()
 
@@ -789,14 +792,25 @@ func _spawn_kingdom_battle_units(amount: int) -> void:
 		battle_units.append(enemy)
 		enemy_units.append(enemy)
 
+func _battle_wave_start_total() -> int:
+	var total := 0
+	for i in range(battle_wave - 1):
+		total += KINGDOM_BATTLE_WAVES[i]
+	return total
+
 func _on_kingdom_battle_unit_defeated(_unit: CyrusRTSUnit) -> void:
 	if not battle_active:
 		return
 	battle_defeated = mini(KINGDOM_BATTLE_TOTAL, battle_defeated + 1)
+	var wave_end := _battle_wave_start_total() + KINGDOM_BATTLE_WAVES[battle_wave - 1]
 	if battle_defeated >= KINGDOM_BATTLE_TOTAL:
 		battle_active = false
 		mission_step = 4
-		message_label.text = "گذرگاه شمالی امن شد؛ نیروهای شهر پیروزی را جشن می‌گیرند."
+		message_label.text = "گذرگاه شمالی امن شد؛ هر سه موج عقب رانده شدند و شهر نفسی آسوده کشید."
+	elif battle_defeated >= wave_end:
+		battle_wave += 1
+		message_label.text = "موج %d از راه رسید؛ دیده‌بانان نیروهای تازه‌ای را در گذرگاه گزارش می‌کنند!" % battle_wave
+		_spawn_kingdom_battle_units(KINGDOM_BATTLE_WAVES[battle_wave - 1])
 	_save_game(false)
 	_update_hud()
 
@@ -846,7 +860,7 @@ func _mission_text() -> String:
 			0: return "فصل چهارم: با سه نمایندهٔ شهر گفت‌وگو کن (%d/3)" % talked_to.size()
 			1: return "فصل چهارم: ۱۴۰ واحد سنگ برای ساخت دیوان فراهم کن (%d/140)" % stone_gathered
 			2: return "فصل چهارم: تالار دیوان شاهی را بنا کن (%d/1)" % royal_halls_built
-			3: return "نبرد گذرگاه شمالی: نیروی مهاجم را عقب بران (%d/%d)" % [battle_defeated, KINGDOM_BATTLE_TOTAL]
+			3: return "نبرد گذرگاه شمالی: موج %d از ۳ | نیروهای عقب‌رانده‌شده: %d/%d" % [battle_wave, battle_defeated, KINGDOM_BATTLE_TOTAL]
 			_: return "فصل چهارم: گذرگاه شمالی امن شد؛ شهر و قلمرو در آرامش‌اند."
 	if campaign_chapter == 2:
 		match mission_step:
@@ -1295,6 +1309,7 @@ func _save_game(show_message: bool = true) -> void:
 	save.set_value("city", "built_structures", built_structures)
 	save.set_value("battle", "active", battle_active)
 	save.set_value("battle", "defeated", battle_defeated)
+	save.set_value("battle", "wave", battle_wave)
 	save.set_value("empire", "provinces", provinces)
 	var positions: Array[Vector3] = []
 	for unit in units:
@@ -1328,12 +1343,14 @@ func _load_game() -> void:
 	_restore_player_structures()
 	battle_active = bool(save.get_value("battle", "active", false))
 	battle_defeated = int(save.get_value("battle", "defeated", 0))
+	battle_wave = clampi(int(save.get_value("battle", "wave", 1)), 1, KINGDOM_BATTLE_WAVES.size())
 	for battle_unit in battle_units:
 		if is_instance_valid(battle_unit):
 			battle_unit.queue_free()
 	battle_units.clear()
 	if battle_active:
-		_spawn_kingdom_battle_units(KINGDOM_BATTLE_TOTAL - battle_defeated)
+		var remaining_in_wave := KINGDOM_BATTLE_WAVES[battle_wave - 1] - (battle_defeated - _battle_wave_start_total())
+		_spawn_kingdom_battle_units(maxi(0, remaining_in_wave))
 	provinces = save.get_value("empire", "provinces", provinces)
 	_refresh_province_panel()
 	var positions: Array = save.get_value("army", "player_positions", [])

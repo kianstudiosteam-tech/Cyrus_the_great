@@ -45,6 +45,9 @@ var current_weather := "clear"
 var seasonal_light: DirectionalLight3D
 var kingdom_ground_material: StandardMaterial3D
 var seasonal_crop_materials: Array[StandardMaterial3D] = []
+var seasonal_tree_materials: Array[StandardMaterial3D] = []
+var wet_ground_surfaces: Array[MeshInstance3D] = []
+var snow_ground_surfaces: Array[MeshInstance3D] = []
 var weather_particles: GPUParticles3D
 var weather_process_material: ParticleProcessMaterial
 var rain_particle_material: StandardMaterial3D
@@ -264,6 +267,48 @@ func _add_farmland(center: Vector3) -> void:
 		furrow.material_override = crop
 		add_child(furrow)
 
+
+func _build_seasonal_ground_surfaces() -> void:
+	var wet_material := StandardMaterial3D.new()
+	wet_material.albedo_color = Color(0.19, 0.27, 0.31, 0.46)
+	wet_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	wet_material.roughness = 0.22
+	var snow_material := StandardMaterial3D.new()
+	snow_material.albedo_color = Color(0.91, 0.94, 0.98, 0.88)
+	snow_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	snow_material.roughness = 0.95
+	var patch_points: Array[Vector3] = [
+		Vector3(-116, 0.075, -88), Vector3(-92, 0.075, -42), Vector3(-76, 0.075, 8),
+		Vector3(-104, 0.075, 82), Vector3(-72, 0.075, 96), Vector3(-48, 0.075, -96),
+		Vector3(-24, 0.075, -82), Vector3(8, 0.075, -104), Vector3(32, 0.075, -88),
+		Vector3(62, 0.075, -92), Vector3(94, 0.075, -74), Vector3(118, 0.075, -48),
+		Vector3(96, 0.075, 8), Vector3(88, 0.075, 52), Vector3(116, 0.075, 88),
+		Vector3(72, 0.075, 104), Vector3(18, 0.075, 98), Vector3(-18, 0.075, 112),
+		Vector3(-58, 0.075, 110), Vector3(-120, 0.075, 24), Vector3(8, 0.075, 62),
+		Vector3(-18, 0.075, 42), Vector3(30, 0.075, -60), Vector3(-100, 0.075, -8)
+	]
+	for i in range(patch_points.size()):
+		var wet_patch := MeshInstance3D.new()
+		var wet_mesh := PlaneMesh.new()
+		wet_mesh.size = Vector2(5.0 + float(i % 4) * 1.8, 3.2 + float(i % 3) * 1.2)
+		wet_patch.mesh = wet_mesh
+		wet_patch.position = patch_points[i]
+		wet_patch.rotation.y = float(i % 5) * 0.31
+		wet_patch.material_override = wet_material
+		wet_patch.visible = false
+		add_child(wet_patch)
+		wet_ground_surfaces.append(wet_patch)
+		var snow_patch := MeshInstance3D.new()
+		var snow_mesh := PlaneMesh.new()
+		snow_mesh.size = Vector2(5.5 + float(i % 3) * 1.5, 3.8 + float(i % 4))
+		snow_patch.mesh = snow_mesh
+		snow_patch.position = patch_points[i] + Vector3(0, 0.012, 0)
+		snow_patch.rotation.y = float((i + 2) % 5) * 0.27
+		snow_patch.material_override = snow_material
+		snow_patch.visible = false
+		add_child(snow_patch)
+		snow_ground_surfaces.append(snow_patch)
+
 func _add_well(at: Vector3) -> void:
 	var base := MeshInstance3D.new()
 	var ring := CylinderMesh.new()
@@ -308,6 +353,7 @@ func _add_tree_decoration(at: Vector3) -> void:
 	crown.position = at + Vector3(0, 2.1, 0)
 	var leaves := StandardMaterial3D.new()
 	leaves.albedo_color = Color(0.19, 0.31, 0.18)
+	seasonal_tree_materials.append(leaves)
 	crown.material_override = leaves
 	add_child(crown)
 
@@ -628,6 +674,7 @@ func _build_kingdom_map() -> void:
 		_add_tree_decoration(Vector3(x, 0, z))
 	_add_farmland(Vector3(48, 0.06, 72))
 	_add_farmland(Vector3(-42, 0.06, 74))
+	_build_seasonal_ground_surfaces()
 	_add_well(Vector3(22, 0, 18))
 	_spawn_resource("stone", Vector3(-92, 0, -72), 900)
 	_spawn_resource("stone", Vector3(-100, 0, -64), 900)
@@ -1541,6 +1588,7 @@ func _apply_seasonal_visuals() -> void:
 	var ground_tints: Array[Color] = [Color("#9b8968"), Color("#a18b60"), Color("#9a7956"), Color("#89877d")]
 	var crop_tints: Array[Color] = [Color("#6b873b"), Color("#a2a044"), Color("#9b713a"), Color("#77786d")]
 	var light_tints: Array[Color] = [Color("#fff0d0"), Color("#ffe4bd"), Color("#f4d8b5"), Color("#dce4ef")]
+	var tree_tints: Array[Color] = [Color("#294b27"), Color("#59602a"), Color("#755536"), Color("#777d79")]
 	var energy_values: Array[float] = [1.55, 1.65, 1.35, 1.05]
 	var season := clampi(season_index, 0, 3)
 	var weather_tint := Color.WHITE
@@ -1554,6 +1602,20 @@ func _apply_seasonal_visuals() -> void:
 	for crop_material in seasonal_crop_materials:
 		if is_instance_valid(crop_material):
 			crop_material.albedo_color = crop_tints[season] * weather_tint
+	for tree_material in seasonal_tree_materials:
+		if is_instance_valid(tree_material):
+			var foliage_tint := tree_tints[season]
+			if current_weather == "drought":
+				foliage_tint = Color("#80683a")
+			tree_material.albedo_color = foliage_tint * weather_tint
+	var show_wet_ground := current_weather == "rain" or current_weather == "storm"
+	var show_snow_cover := season == 3
+	for wet_patch in wet_ground_surfaces:
+		if is_instance_valid(wet_patch):
+			wet_patch.visible = show_wet_ground
+	for snow_patch in snow_ground_surfaces:
+		if is_instance_valid(snow_patch):
+			snow_patch.visible = show_snow_cover
 	if seasonal_light != null and is_instance_valid(seasonal_light):
 		seasonal_light.light_color = light_tints[season] * weather_tint
 		seasonal_light.light_energy = energy_values[season] * (0.82 if current_weather == "storm" else (0.9 if current_weather == "rain" else 1.0))

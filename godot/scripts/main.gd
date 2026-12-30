@@ -790,7 +790,7 @@ func _try_city_social_interaction() -> void:
 	for actor in ambient_city_actors:
 		if not is_instance_valid(actor):
 			continue
-		var nearest_npc: CyrusVillageNPC
+		var nearest_npc: CyrusVillageNPC = null
 		var nearest_distance := 9.0
 		for npc in npcs:
 			if not is_instance_valid(npc):
@@ -804,7 +804,8 @@ func _try_city_social_interaction() -> void:
 		var pair_key := "%d:%d" % [actor.get_instance_id(), nearest_npc.get_instance_id()]
 		if int(social_pair_cooldowns.get(pair_key, 0)) > now:
 			continue
-		var lines := _city_social_lines(str(actor.actor_kind), nearest_npc.role)
+		var actor_kind := str(actor.get("actor_kind"))
+		var lines := _city_social_lines(actor_kind, nearest_npc.role)
 		var line_index := posmod(social_interaction_count, lines.size())
 		var citizen_line: String = lines[line_index]
 		var reply := "سپاس؛ گفت‌وگو و همکاری، شهر را استوارتر می‌کند."
@@ -819,7 +820,8 @@ func _try_city_social_interaction() -> void:
 		social_pair_cooldowns[pair_key] = now + 18000
 		social_interaction_count += 1
 		if message_label != null:
-			message_label.text = "%s با %s، %s گفت‌وگو کرد." % [str(actor.actor_kind) == "caravan" ? "کاروانی" : ("کشاورزی" if str(actor.actor_kind) == "farmer" else "نگهبانی"), nearest_npc.character_name, citizen_line]
+			var speaker_label := "کاروانی" if actor_kind == "caravan" else ("کشاورزی" if actor_kind == "farmer" else "نگهبانی")
+			message_label.text = "%s با %s گفت‌وگو کرد: %s" % [speaker_label, nearest_npc.character_name, citizen_line]
 		_update_hud()
 		_save_game(false)
 		return

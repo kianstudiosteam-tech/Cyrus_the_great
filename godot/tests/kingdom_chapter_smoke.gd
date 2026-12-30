@@ -10,7 +10,50 @@ func _expect(condition: bool, message: String) -> void:
 func _initialize() -> void:
 	call_deferred("_run_smoke_test")
 
+func _test_historical_timeline() -> void:
+	var file := FileAccess.open("res://data/historical_timeline.fa.json", FileAccess.READ)
+	_expect(file != null, "Historical campaign timeline data should exist")
+	if file == null:
+		return
+	var parsed: Variant = JSON.parse_string(file.get_as_text())
+	_expect(parsed is Dictionary, "Historical timeline should parse as a JSON object")
+	if not parsed is Dictionary:
+		return
+	var data: Dictionary = parsed
+	var modes: Dictionary = data.get("campaign_modes", {})
+	_expect(modes.has("historical") and modes.has("alternate_history"), "Campaign should define historical and alternate-history modes")
+	_expect(bool(modes.get("historical", {}).get("preserve_documented_outcomes", false)), "Historical mode should preserve documented outcomes")
+	_expect(bool(modes.get("alternate_history", {}).get("allow_alternate_conquests", false)), "Alternate-history mode should allow divergent conquests")
+	var milestones: Array = data.get("milestones", [])
+	_expect(milestones.size() == 10, "Historical timeline should define ten ordered milestones")
+	for index in range(milestones.size()):
+		var milestone: Dictionary = milestones[index]
+		_expect(int(milestone.get("order", -1)) == index + 1, "Historical milestones should have consecutive order values")
+		_expect(not str(milestone.get("date_label", "")).is_empty(), "Every milestone should show an appropriately qualified date")
+		_expect(not str(milestone.get("historical_note", "")).is_empty(), "Every milestone should explain its historical evidence or uncertainty")
+	var ionian: Dictionary = {}
+	var babylon: Dictionary = {}
+	var death: Dictionary = {}
+	for milestone in milestones:
+		match str(milestone.get("id", "")):
+			"ionian_cities": ionian = milestone
+			"babylon": babylon = milestone
+			"cyrus_death": death = milestone
+	_expect(str(ionian.get("historical_note", "")).contains("سرزمین اصلی یونان"), "Ionian milestone should distinguish coastal Greek cities from mainland Greece")
+	_expect(str(babylon.get("date_label", "")).contains("۵۳۹"), "Babylon milestone should retain the documented 539 BCE date")
+	_expect(str(death.get("date_label", "")).contains("۵۳۰"), "Cyrus death milestone should use the approximate 530 BCE date")
+	_expect(str(death.get("gameplay", "")).contains("بازسازی داستانی"), "Final dialogue should be labelled as fictionalized reconstruction")
+	var exclusions: Array = data.get("scope_exclusions", [])
+	var excluded_ids: Array[String] = []
+	for item in exclusions:
+		excluded_ids.append(str(item.get("id", "")))
+	_expect(excluded_ids.has("mainland_greece_conquest"), "Cyrus campaign should not claim a mainland Greece conquest")
+	_expect(excluded_ids.has("egypt_conquest"), "Cyrus campaign should exclude Cambyses' conquest of Egypt")
+	_expect(excluded_ids.has("ionian_revolt"), "Cyrus campaign should exclude the later Ionian Revolt")
+	_expect(excluded_ids.has("greco_persian_wars"), "Cyrus campaign should exclude later Greco-Persian Wars")
+
 func _run_smoke_test() -> void:
+	_test_historical_timeline()
 	var world = load("res://scenes/world.tscn").instantiate()
 	world.set("campaign_chapter", 3)
 	root.add_child(world)

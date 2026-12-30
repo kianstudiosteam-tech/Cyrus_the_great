@@ -1674,6 +1674,12 @@ func _resolve_campaign_war(player_power_override: int = -1, enemy_power_override
 			p["unrest"] = mini(100, int(p.get("unrest", 0)) + 30)
 			last_war_result = "%s پس از شکست سنگین از کنترل شاهنشاهی خارج شد." % territory_name
 			message_label.text = "شکست سنگین! %s از کنترل شاهنشاهی خارج شد و استقلال خود را بازیافت." % territory_name
+			for diplomacy_state in diplomacy:
+				if str(diplomacy_state.get("name", "")) == territory_name:
+					diplomacy_state["relation"] = 20
+					diplomacy_state["alliance"] = false
+					diplomacy_state["trade"] = false
+					diplomacy_state["pact"] = false
 		else:
 			p["stability"] = maxi(10, int(p.get("stability", 50)) - 12)
 			last_war_result = "کارزار %s با شکست پایان یافت؛ قلمرو تغییر نکرد." % territory_name

@@ -15,6 +15,9 @@ var route_wait := 0.0
 var walk_speed := 2.0
 var walking := false
 var body_visual: MeshInstance3D
+var social_label: Label3D
+var social_message_time := 0.0
+var social_dialogue_text := ""
 
 func _ready() -> void:
 	var body := MeshInstance3D.new()
@@ -52,6 +55,10 @@ func set_daily_route(points: Array[Vector3], speed: float = 2.0) -> void:
 		global_position = daily_route[0]
 
 func _process(delta: float) -> void:
+	if social_message_time > 0.0:
+		social_message_time = maxf(0.0, social_message_time - delta)
+		if social_message_time == 0.0 and social_label != null:
+			social_label.visible = false
 	if daily_route.size() < 2:
 		return
 	if route_wait > 0.0:
@@ -72,6 +79,22 @@ func _process(delta: float) -> void:
 			rotation.y = atan2(direction.x, direction.z)
 	if body_visual != null and is_instance_valid(body_visual):
 		body_visual.position.y = 0.82 + (sin(Time.get_ticks_msec() * 0.012) * 0.06 if walking else 0.0)
+
+func show_social_dialogue(text: String) -> void:
+	social_dialogue_text = text
+	social_message_time = 4.5
+	if social_label == null:
+		social_label = Label3D.new()
+		social_label.name = "SocialDialogueBubble"
+		social_label.position = Vector3(0, 3.0, 0)
+		social_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		social_label.font_size = 30
+		social_label.outline_size = 8
+		social_label.modulate = Color("#d8f0dc")
+		social_label.pixel_size = 0.012
+		add_child(social_label)
+	social_label.text = text
+	social_label.visible = true
 
 func speak() -> String:
 	if lines.is_empty():

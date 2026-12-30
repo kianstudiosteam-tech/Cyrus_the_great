@@ -365,17 +365,17 @@ func _run_smoke_test() -> void:
 
 	# Weather, market and nearby threats now change ambient citizen behavior.
 	if farmer_actor != null:
-		farmer_actor.configure_environment("rain", Vector3(38, 0, -50), Vector3(46, 0, 56), [])
+		farmer_actor.call("configure_environment", "rain", Vector3(38, 0, -50), Vector3(46, 0, 56), [])
 		farmer_actor.call("_process", 0.1)
-		_expect(farmer_actor.behavior_state == "seeking_shelter" or farmer_actor.behavior_state == "sheltered", "Farmers should seek shelter during rain")
-		farmer_actor.configure_environment("clear", Vector3(38, 0, -50), Vector3(46, 0, 56), [])
+		_expect(farmer_actor.get("behavior_state") == "seeking_shelter" or farmer_actor.get("behavior_state") == "sheltered", "Farmers should seek shelter during rain")
+		farmer_actor.call("configure_environment", "clear", Vector3(38, 0, -50), Vector3(46, 0, 56), [])
 		farmer_actor.call("_process", 0.1)
-		_expect(farmer_actor.behavior_state == "working", "Farmers should return to their route when the weather clears")
+		_expect(farmer_actor.get("behavior_state") == "working", "Farmers should return to their route when the weather clears")
 	if caravan_actor != null:
 		caravan_actor.global_position = Vector3(38, 0, -50)
-		caravan_actor.configure_environment("clear", Vector3(38, 0, -50), Vector3.ZERO, [])
+		caravan_actor.call("configure_environment", "clear", Vector3(38, 0, -50), Vector3.ZERO, [])
 		caravan_actor.call("_process", 0.1)
-		_expect(caravan_actor.behavior_state == "at_market", "Caravans should pause when they reach the market")
+		_expect(caravan_actor.get("behavior_state") == "at_market", "Caravans should pause when they reach the market")
 	var guard_actor: Node3D = null
 	for actor in city_actors:
 		if actor.actor_kind == "guard":
@@ -384,12 +384,12 @@ func _run_smoke_test() -> void:
 	_expect(guard_actor != null, "A city guard should be available for alert behavior tests")
 	if guard_actor != null:
 		var nearby_threats: Array[Vector3] = [guard_actor.global_position + Vector3(4, 0, 0)]
-		guard_actor.configure_environment("clear", Vector3(38, 0, -50), Vector3.ZERO, nearby_threats)
+		guard_actor.call("configure_environment", "clear", Vector3(38, 0, -50), Vector3.ZERO, nearby_threats)
 		guard_actor.call("_process", 0.1)
-		_expect(guard_actor.behavior_state == "alert", "Guards should enter an abstract alert state near a threat")
-		guard_actor.configure_environment("clear", Vector3(38, 0, -50), Vector3.ZERO, [])
+		_expect(guard_actor.get("behavior_state") == "alert", "Guards should enter an abstract alert state near a threat")
+		guard_actor.call("configure_environment", "clear", Vector3(38, 0, -50), Vector3.ZERO, [])
 		guard_actor.call("_process", 0.1)
-		_expect(guard_actor.behavior_state == "working", "Guards should resume patrol after the nearby threat leaves")
+		_expect(guard_actor.get("behavior_state") == "working", "Guards should resume patrol after the nearby threat leaves")
 
 	if failed:
 		quit(1)

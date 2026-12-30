@@ -2411,7 +2411,7 @@ func _mission_text() -> String:
 			0: return "فصل پنجم: با سه نفر از راهنمایان و ساکنان گذرگاه گفت‌وگو کن (%d/3)" % talked_to.size()
 			1: return "فصل پنجم: ۱۲۰ واحد چوب برای آماده‌سازی پایگاه راه گردآوری کن (%d/120)" % wood_gathered
 			2: return "فصل پنجم: در کنار مسیر کاروان‌ها یک جایگاه دیده‌بانی بساز (%d/1)" % maxi(0, watchposts_built - 1)
-			_: return "فصل پنجم کامل شد؛ " + ("محمولهٔ نخستین کاروان تحویل گرفته شد؛ " + ("مأموریت حفاظت از گذرگاه نیز کامل شد." if eastern_escort_completed else "برای حفاظت از ارابهٔ تدارکات کلید J را بزن.") if eastern_caravan_received else ("کاروان رسیده است؛ برای استقبال کلید C را بزن." if eastern_caravan_arrived else "کاروان نخست در مسیر گذرگاه است."))
+			_: return "فصل پنجم کامل شد؛ " + ("محمولهٔ نخستین کاروان تحویل گرفته شد؛ " + ("مأموریت حفاظت از گذرگاه نیز کامل شد." if eastern_escort_completed else ("حفاظت از ارابه در جریان است؛ موج %d از ۳." % eastern_escort_wave if eastern_escort_active else "برای حفاظت از ارابهٔ تدارکات کلید J را بزن.")) if eastern_caravan_received else ("کاروان رسیده است؛ برای استقبال کلید C را بزن." if eastern_caravan_arrived else "کاروان نخست در مسیر گذرگاه است."))
 	if campaign_chapter == 1:
 		match mission_step:
 			0: return "فصل دوم: با دو نفر از ساکنان مسیر گفت‌وگو کن (%d/2)" % talked_to.size()

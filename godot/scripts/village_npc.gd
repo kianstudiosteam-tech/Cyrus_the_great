@@ -9,6 +9,12 @@ class_name CyrusVillageNPC
 	"مردم روستا به امنیت راه‌ها و آبادی زمین‌ها نیاز دارند."
 ]
 var dialogue_index := 0
+var daily_route: Array[Vector3] = []
+var route_index := 0
+var route_wait := 0.0
+var walk_speed := 2.0
+var walking := false
+var body_visual: MeshInstance3D
 
 func _ready() -> void:
 	var body := MeshInstance3D.new()
@@ -16,6 +22,7 @@ func _ready() -> void:
 	capsule.radius = 0.42
 	capsule.height = 1.65
 	body.mesh = capsule
+	body_visual = body
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = Color(0.27, 0.48, 0.55)
 	body.material_override = mat
@@ -36,6 +43,35 @@ func _ready() -> void:
 	tag.font_size = 34
 	tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	add_child(tag)
+
+func set_daily_route(points: Array[Vector3], speed: float = 2.0) -> void:
+	daily_route = points.duplicate()
+	walk_speed = speed
+	route_index = 0
+	if not daily_route.is_empty():
+		global_position = daily_route[0]
+
+func _process(delta: float) -> void:
+	if daily_route.size() < 2:
+		return
+	if route_wait > 0.0:
+		route_wait -= delta
+		walking = false
+	else:
+		var target := daily_route[route_index]
+		var offset := target - global_position
+		offset.y = 0.0
+		if offset.length() < 0.8:
+			route_index = (route_index + 1) % daily_route.size()
+			route_wait = 1.5 + float((route_index * 3) % 4)
+			walking = false
+		else:
+			walking = true
+			var direction := offset.normalized()
+			global_position += direction * walk_speed * delta
+			rotation.y = atan2(direction.x, direction.z)
+	if body_visual != null and is_instance_valid(body_visual):
+		body_visual.position.y = 0.82 + (sin(Time.get_ticks_msec() * 0.012) * 0.06 if walking else 0.0)
 
 func speak() -> String:
 	if lines.is_empty():

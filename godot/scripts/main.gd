@@ -4,6 +4,7 @@ const UnitScript = preload("res://scripts/unit.gd")
 const ResourceScript = preload("res://scripts/resource_node.gd")
 const NPCScript = preload("res://scripts/village_npc.gd")
 const AmbientActorScript = preload("res://scripts/ambient_actor.gd")
+const DelegationArrivalScript = preload("res://scripts/delegation_arrival.gd")
 const MAP_SIZE := 140.0
 var camera: Camera3D
 var selected_units: Array[CyrusRTSUnit] = []
@@ -28,6 +29,9 @@ var festival_banner_nodes: Array[MeshInstance3D] = []
 var festival_lights: Array[OmniLight3D] = []
 var festival_crowd_bodies: Array[MeshInstance3D] = []
 var festival_animation_clock := 0.0
+var delegation_system: Node3D
+var delegation_welcomed := false
+var delegation_reward_claimed := false
 const FESTIVAL_PROCESSION_ROUTE: Array[Vector3] = [Vector3(-6, 0, 17), Vector3(-3, 0, 10), Vector3(4, 0, 8), Vector3(13, 0, 10), Vector3(21, 0, 17), Vector3(17, 0, 26), Vector3(8, 0, 29), Vector3(-1, 0, 25)]
 const FESTIVAL_NAMES: Dictionary = {"nowruz":"نوروز", "mehrgan":"مهرگان", "harvest":"جشن برداشت محصول"}
 const FESTIVAL_NOTES: Dictionary = {
@@ -739,6 +743,9 @@ void fragment() {
 	_assign_kingdom_npc_routes()
 	_spawn_city_ambient_life()
 	_build_kingdom_ambience()
+	delegation_system = DelegationArrivalScript.new()
+	add_child(delegation_system)
+	delegation_system.ceremony_completed.connect(_on_delegation_ceremony_completed)
 
 func _assign_kingdom_npc_routes() -> void:
 	var routes: Array[Array] = [
@@ -1898,7 +1905,8 @@ func _update_hud() -> void:
 	var age_label := "پادشاهی کوروش" if campaign_chapter >= 3 else ("جوانی کوروش" if campaign_chapter == 2 else ("نوجوانی کوروش" if campaign_chapter == 1 else "کودکی کوروش"))
 	var season_label := " | فصل: %s | هوا: %s" % [SEASON_NAMES[season_index], WEATHER_NAMES.get(current_weather, "آفتابی")] if campaign_chapter >= 3 else ""
 	var festival_label := " | جشن: %s" % FESTIVAL_NAMES.get(festival_id, "") if not festival_id.is_empty() else ""
-	var city_label := " | جمعیت: %d | بازار: %d | انبار: %d | دیوان: %d | خزانه: %d | کاروان: %d | برداشت: %d | گفت‌وگو: %d%s" % [population, markets_built, granaries_built, royal_halls_built, treasury, ambient_trade_runs, ambient_harvests, social_interaction_count, festival_label] if campaign_chapter >= 3 else ""
+	var delegation_label := " | هیئت‌ها: پذیرفته‌شده" if delegation_welcomed else (" | هیئت‌ها: در انتظار پذیرش" if delegation_system != null and str(delegation_system.get("arrival_stage")) == "awaiting_welcome" else " | هیئت‌ها: در راه" if delegation_system != null else "")
+	var city_label := " | جمعیت: %d | بازار: %d | انبار: %d | دیوان: %d | خزانه: %d | کاروان: %d | برداشت: %d | گفت‌وگو: %d%s" % [population, markets_built, granaries_built, royal_halls_built, treasury, ambient_trade_runs, ambient_harvests, social_interaction_count, festival_label + delegation_label] if campaign_chapter >= 3 else ""
 	var convoy_label := " | سلامت کاروان: %d%%" % convoy_health if battle_active else ""
 	hud_label.text = "کوروش بزرگ | %s%s | چوب: %d | سنگ: %d | آذوقه: %d | کارگر: %d | نیرو: %d | دشمن: %d | انتخاب: %d%s%s\\n%s" % [age_label, season_label, wood, stone, food, workers, units.size() - workers, living_enemies, selected_units.size(), city_label, convoy_label, _mission_text()]
 
@@ -1968,6 +1976,11 @@ func _unhandled_input(event: InputEvent) -> void:
 					_refresh_empire_event_panel()
 				else:
 					message_label.text = "رویدادهای شاهنشاهی در فصل پادشاهی فعال می‌شوند."
+			KEY_I:
+				if campaign_chapter >= 3:
+					_welcome_delegations()
+				else:
+					message_label.text = "پذیرش هیئت‌ها در فصل پادشاهی فعال می‌شود."
 			KEY_D:
 				if campaign_chapter >= 3:
 					diplomacy_panel.visible = not diplomacy_panel.visible
@@ -2623,6 +2636,10 @@ func _save_game(show_message: bool = true) -> void:
 	save.set_value("city", "festival_id", festival_id)
 	save.set_value("city", "festival_time_remaining", festival_time_remaining)
 	save.set_value("city", "festival_count", festival_count)
+	save.set_value("city", "delegation_stage", str(delegation_system.get("arrival_stage")) if delegation_system != null else "travelling")
+	save.set_value("city", "delegation_clock", float(delegation_system.get("route_clock")) if delegation_system != null else 0.0)
+	save.set_value("city", "delegation_welcomed", delegation_welcomed)
+	save.set_value("city", "delegation_reward_claimed", delegation_reward_claimed)
 	save.set_value("climate", "season_index", season_index)
 	save.set_value("climate", "season_progress", season_progress)
 	save.set_value("climate", "weather_index", weather_index)
@@ -2676,6 +2693,10 @@ func _load_game() -> void:
 	if not FESTIVAL_NAMES.has(festival_id): festival_id = ""
 	festival_time_remaining = maxf(0.0, float(save.get_value("city", "festival_time_remaining", festival_time_remaining)))
 	festival_count = int(save.get_value("city", "festival_count", festival_count))
+	delegation_welcomed = bool(save.get_value("city", "delegation_welcomed", false))
+	delegation_reward_claimed = bool(save.get_value("city", "delegation_reward_claimed", delegation_welcomed))
+	if delegation_system != null:
+		delegation_system.call("restore_state", str(save.get_value("city", "delegation_stage", "travelling")), float(save.get_value("city", "delegation_clock", 0.0)), delegation_welcomed)
 	season_index = clampi(int(save.get_value("climate", "season_index", season_index)), 0, SEASON_NAMES.size() - 1)
 	season_progress = clampi(int(save.get_value("climate", "season_progress", season_progress)), 0, 3)
 	weather_index = maxi(0, int(save.get_value("climate", "weather_index", weather_index)))
@@ -2719,6 +2740,28 @@ func _load_game() -> void:
 		if positions[i] is Vector3:
 			units[i].global_position = positions[i]
 	_update_hud()
+
+
+func _on_delegation_ceremony_completed(_delegation_id: String) -> void:
+	delegation_welcomed = true
+	if not delegation_reward_claimed:
+		treasury += 24
+		for i in range(diplomacy.size()):
+			diplomacy[i]["relation"] = mini(100, int(diplomacy[i].get("relation", 50)) + 4)
+		delegation_reward_claimed = true
+	message_label.text = "مراسم پذیرش پایان یافت؛ پیشکش‌ها به خزانه رسید و رابطهٔ دربارها بهبود یافت."
+	_save_game(false)
+	_update_hud()
+
+func _welcome_delegations() -> void:
+	if delegation_system == null:
+		return
+	var result: Dictionary = delegation_system.call("welcome")
+	message_label.text = str(result.get("message", ""))
+	if bool(result.get("ok", false)):
+		_on_delegation_ceremony_completed("allied_courts")
+	else:
+		_update_hud()
 
 func _handle_control_group(number: int) -> void:
 	if Input.is_key_pressed(KEY_CTRL):

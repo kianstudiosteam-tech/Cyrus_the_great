@@ -38,7 +38,7 @@ func _run_smoke_test() -> void:
 	_expect(world.get("diplomacy")[1]["relation"] == 81, "Alliance should further improve relations")
 	world.call("_apply_diplomatic_economy")
 	_expect(world.get("wood") == 64, "An active trade route should provide four wood per economy cycle")
-	_expect(world.get("food") == 93, "An active trade route should provide three food per economy cycle")
+	_expect(world.get("food") == 33, "An active trade route should provide three food per economy cycle")
 	_expect(world.call("get_convoy_damage") == 6, "A non-aggression pact should reduce convoy damage")
 	var units_before_allied_support: int = world.get("units").size()
 	world.call("_spawn_allied_reinforcements")

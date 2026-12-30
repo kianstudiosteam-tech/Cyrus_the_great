@@ -1285,7 +1285,7 @@ func _update_hud() -> void:
 		if unit.is_worker:
 			workers += 1
 	var age_label := "پادشاهی کوروش" if campaign_chapter >= 3 else ("جوانی کوروش" if campaign_chapter == 2 else ("نوجوانی کوروش" if campaign_chapter == 1 else "کودکی کوروش"))
-	var city_label := " | جمعیت: %d | بازار: %d | انبار: %d | دیوان: %d" % [population, markets_built, granaries_built, royal_halls_built] if campaign_chapter >= 3 else ""
+	var city_label := " | جمعیت: %d | بازار: %d | انبار: %d | دیوان: %d | خزانه: %d" % [population, markets_built, granaries_built, royal_halls_built, treasury] if campaign_chapter >= 3 else ""
 	var convoy_label := " | سلامت کاروان: %d%%" % convoy_health if battle_active else ""
 	hud_label.text = "کوروش بزرگ | %s | چوب: %d | سنگ: %d | آذوقه: %d | کارگر: %d | نیرو: %d | دشمن: %d | انتخاب: %d%s\\n%s" % [age_label, wood, stone, food, workers, units.size() - workers, living_enemies, selected_units.size(), city_label + convoy_label, _mission_text()]
 
@@ -1342,6 +1342,13 @@ func _unhandled_input(event: InputEvent) -> void:
 					_refresh_province_panel()
 				else:
 					message_label.text = "شورای قلمروها در فصل پادشاهی فعال می‌شود."
+			KEY_V:
+				if campaign_chapter >= 3:
+					governance_panel.visible = not governance_panel.visible
+					_ensure_governance_data()
+					_refresh_governance_panel()
+				else:
+					message_label.text = "دیوان کشورداری در فصل پادشاهی فعال می‌شود."
 			KEY_D:
 				if campaign_chapter >= 3:
 					diplomacy_panel.visible = not diplomacy_panel.visible
@@ -1396,6 +1403,7 @@ func _process(delta: float) -> void:
 			wood += markets_built * 6
 			food += granaries_built * 8
 			_apply_diplomatic_economy()
+			_governance_tick()
 			if food >= 20 and population < 500:
 				food -= 20
 				population += 1
@@ -1717,6 +1725,8 @@ func _save_game(show_message: bool = true) -> void:
 	save.set_value("battle", "convoy_health", convoy_health)
 	save.set_value("battle", "convoy_active", convoy_active)
 	save.set_value("empire", "provinces", provinces)
+	save.set_value("empire", "treasury", treasury)
+	save.set_value("empire", "governance_cycle", governance_cycle)
 	save.set_value("diplomacy", "states", diplomacy)
 	save.set_value("diplomacy", "reinforcements_spawned", allied_reinforcements_spawned)
 	var positions: Array[Vector3] = []
@@ -1766,6 +1776,9 @@ func _load_game() -> void:
 		var remaining_in_wave := KINGDOM_BATTLE_WAVES[battle_wave - 1] - (battle_defeated - _battle_wave_start_total())
 		_spawn_kingdom_battle_units(maxi(0, remaining_in_wave))
 	provinces = save.get_value("empire", "provinces", provinces)
+	treasury = int(save.get_value("empire", "treasury", treasury))
+	governance_cycle = int(save.get_value("empire", "governance_cycle", governance_cycle))
+	_ensure_governance_data()
 	diplomacy = save.get_value("diplomacy", "states", diplomacy)
 	allied_reinforcements_spawned = bool(save.get_value("diplomacy", "reinforcements_spawned", false))
 	if battle_active and allied_reinforcements_spawned:

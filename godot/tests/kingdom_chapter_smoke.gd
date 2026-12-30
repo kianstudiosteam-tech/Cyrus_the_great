@@ -329,6 +329,40 @@ func _run_smoke_test() -> void:
 	_expect(actor_kinds.count("guard") == 3, "Three guards should patrol city routes")
 	_expect(city_npcs[0].daily_route.size() >= 3, "Named city residents should receive daily walking routes")
 
+	# Completed work routes now feed the city economy instead of being visual-only.
+	var food_before_harvest: int = world.get("food")
+	var farmer_actor: Node3D = null
+	for actor in city_actors:
+		if actor.actor_kind == "farmer":
+			farmer_actor = actor
+			break
+	_expect(farmer_actor != null, "A farmer should be available for a route-completion test")
+	if farmer_actor != null:
+		farmer_actor.route_index = farmer_actor.route_points.size() - 1
+		farmer_actor.global_position = farmer_actor.route_points[farmer_actor.route_index]
+		farmer_actor.call("_process", 0.01)
+	_expect(world.get("food") == food_before_harvest + 5, "A completed farmer route should deliver five food")
+	_expect(world.get("ambient_harvests") == 1, "Completed farmer routes should increment harvest deliveries")
+	var wood_before_trade: int = world.get("wood")
+	var caravan_actor: Node3D = null
+	for actor in city_actors:
+		if actor.actor_kind == "caravan":
+			caravan_actor = actor
+			break
+	_expect(caravan_actor != null, "A caravan should be available for a route-completion test")
+	if caravan_actor != null:
+		caravan_actor.route_index = caravan_actor.route_points.size() - 1
+		caravan_actor.global_position = caravan_actor.route_points[caravan_actor.route_index]
+		caravan_actor.call("_process", 0.01)
+	_expect(world.get("wood") == wood_before_trade + 4, "A completed caravan route should deliver four wood")
+	_expect(world.get("ambient_trade_runs") == 1, "Completed caravan routes should increment trade deliveries")
+	world.call("_save_game", false)
+	world.set("ambient_trade_runs", 0)
+	world.set("ambient_harvests", 0)
+	world.call("_load_game")
+	_expect(world.get("ambient_trade_runs") == 1, "Caravan delivery count should persist in the local save")
+	_expect(world.get("ambient_harvests") == 1, "Harvest count should persist in the local save")
+
 	if failed:
 		quit(1)
 	else:

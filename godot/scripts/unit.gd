@@ -26,6 +26,9 @@ var armor := 0.0
 var patrol_origin := Vector3.ZERO
 var patrol_destination := Vector3.ZERO
 var patrol_to_destination := true
+var siege_objective_enabled := false
+var siege_objective_position := Vector3.ZERO
+var siege_clock := 0.0
 var health_bar: MeshInstance3D
 var health_bar_fill: MeshInstance3D
 
@@ -166,6 +169,10 @@ func set_selected(value: bool) -> void:
 	selected = value
 	selection_ring.visible = value
 
+func set_siege_objective(point: Vector3) -> void:
+	siege_objective_enabled = true
+	siege_objective_position = point
+
 func command_move(point: Vector3) -> void:
 	attack_target = null
 	order = "move"
@@ -213,6 +220,35 @@ func command_gather(target: Node3D) -> void:
 	gather_clock = 0.0
 
 func _physics_process(delta: float) -> void:
+	if not is_player and siege_objective_enabled and not is_instance_valid(attack_target):
+		var defender: CyrusRTSUnit = null
+		var defender_distance := 14.0
+		if get_parent().has_method("get_player_units"):
+			for candidate in get_parent().get_player_units():
+				if is_instance_valid(candidate):
+					var candidate_distance := global_position.distance_to(candidate.global_position)
+					if candidate_distance < defender_distance:
+						defender_distance = candidate_distance
+						defender = candidate
+		if defender != null:
+			attack_target = defender
+			order = "attack"
+		else:
+			var convoy_distance := global_position.distance_to(siege_objective_position)
+			if convoy_distance > 2.8:
+				destination = siege_objective_position
+				_move_toward_destination(delta)
+			else:
+				velocity.x = move_toward(velocity.x, 0.0, move_speed * 5.0 * delta)
+				velocity.z = move_toward(velocity.z, 0.0, move_speed * 5.0 * delta)
+				siege_clock += delta
+				if siege_clock >= 2.5:
+					siege_clock = 0.0
+					if get_parent().has_method("damage_convoy"):
+						get_parent().damage_convoy(8)
+			velocity.y = 0.0
+			move_and_slide()
+			return
 	if not is_player and is_instance_valid(attack_target) == false:
 		ai_clock += delta
 		if ai_clock >= 1.0:

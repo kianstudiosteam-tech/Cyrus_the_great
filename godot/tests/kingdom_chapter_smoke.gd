@@ -316,6 +316,19 @@ func _run_smoke_test() -> void:
 			any_lamp_on = true
 	_expect(any_lamp_on, "Lanterns should illuminate the city at night")
 
+	# Citizens and ambient workers follow role-specific routes.
+	var city_actors: Array = world.get("ambient_city_actors")
+	var city_npcs: Array = world.get("npcs")
+	_expect(city_actors.size() == 7, "Kingdom should spawn two caravans, two farmers and three patrol guards")
+	_expect(city_npcs.size() >= 5, "Kingdom should retain its five named dialogue NPCs")
+	var actor_kinds: Array[String] = []
+	for actor in city_actors:
+		actor_kinds.append(actor.actor_kind)
+	_expect(actor_kinds.count("caravan") == 2, "Two trade caravans should circulate through the city")
+	_expect(actor_kinds.count("farmer") == 2, "Two farmers should tend the cultivated plots")
+	_expect(actor_kinds.count("guard") == 3, "Three guards should patrol city routes")
+	_expect(city_npcs[0].daily_route.size() >= 3, "Named city residents should receive daily walking routes")
+
 	if failed:
 		quit(1)
 	else:

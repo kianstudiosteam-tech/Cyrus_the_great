@@ -100,6 +100,10 @@ var province_panel: PanelContainer
 var province_list: VBoxContainer
 var diplomacy_panel: PanelContainer
 var diplomacy_list: VBoxContainer
+var warfare_panel: PanelContainer
+var warfare_list: VBoxContainer
+var active_campaign_war: Dictionary = {}
+var last_war_result := ""
 var governance_panel: PanelContainer
 var governance_list: VBoxContainer
 var treasury := 80
@@ -1181,7 +1185,7 @@ func _build_hud() -> void:
 	hud_label.add_theme_font_size_override("font_size", 18)
 	top.add_child(hud_label)
 	var help := Label.new()
-	help.text = "انتخاب گروه: کشیدن کادر | حرکت: کلیک راست | حمله‌-حرکت: Q | گشت: P | توقف: X | دوربین: WASD | خانه: H | سربازخانه: B | دیده‌بانی: K | بازار: M | انبار: G | دیوان: N | شورای قلمروها: O | دیپلماسی: D | کشورداری: V | رویدادها: R | پیاده: T | کماندار: Y | نگهبان: U | گفت‌وگو: E"
+	help.text = "انتخاب گروه: کشیدن کادر | حرکت: کلیک راست | حمله‌-حرکت: Q | گشت: P | توقف: X | دوربین: WASD | خانه: H | سربازخانه: B | دیده‌بانی: K | بازار: M | انبار: G | دیوان: N | شورای قلمروها: O | دیپلماسی: D | جنگ و قلمرو: W | کشورداری: V | رویدادها: R | پیاده: T | کماندار: Y | نگهبان: U | گفت‌وگو: E"
 	help.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 	help.position.y = -42
 	help.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -1288,6 +1292,29 @@ func _build_hud() -> void:
 	close_diplomacy.pressed.connect(func(): diplomacy_panel.visible = false)
 	diplomacy_box.add_child(close_diplomacy)
 	_refresh_diplomacy_panel()
+	warfare_panel = PanelContainer.new()
+	warfare_panel.position = Vector2(350, 125)
+	warfare_panel.custom_minimum_size = Vector2(650, 390)
+	warfare_panel.visible = false
+	root.add_child(warfare_panel)
+	var warfare_box := VBoxContainer.new()
+	warfare_panel.add_child(warfare_box)
+	var warfare_title := Label.new()
+	warfare_title.text = "نقشهٔ قدرت شاهنشاهی | لشکرکشی و دفاع از قلمرو"
+	warfare_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	warfare_title.add_theme_font_size_override("font_size", 22)
+	warfare_box.add_child(warfare_title)
+	var warfare_note := Label.new()
+	warfare_note.text = "ماد در آغاز این فصل زیر فرمان کوروش است؛ لیدیه و بابل مستقل‌اند. نبردها در این مرحله با قدرت ارتش و تدارکات به‌صورت راهبردی محاسبه می‌شوند؛ نتیجه‌ها سناریوی بازی‌اند، نه پیش‌بینی تاریخی."
+	warfare_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	warfare_box.add_child(warfare_note)
+	warfare_list = VBoxContainer.new()
+	warfare_box.add_child(warfare_list)
+	var close_warfare := Button.new()
+	close_warfare.text = "بستن نقشهٔ قدرت"
+	close_warfare.pressed.connect(func(): warfare_panel.visible = false)
+	warfare_box.add_child(close_warfare)
+	_refresh_warfare_panel()
 	governance_panel = PanelContainer.new()
 	governance_panel.position = Vector2(330, 75)
 	governance_panel.custom_minimum_size = Vector2(700, 500)
@@ -1455,10 +1482,12 @@ func _refresh_province_panel() -> void:
 		var row := HBoxContainer.new()
 		var info := Label.new()
 		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		info.text = "%s | ثبات: %d | رونق: %d" % [province.get("name", "قلمرو"), int(province.get("stability", 0)), int(province.get("prosperity", 0))]
+		var control_text := "زیر فرمان کوروش" if str(province.get("ownership", "cyrus")) == "cyrus" else "مستقل"
+		info.text = "%s | %s | ثبات: %d | رونق: %d" % [province.get("name", "قلمرو"), control_text, int(province.get("stability", 0)), int(province.get("prosperity", 0))]
 		row.add_child(info)
 		var support := Button.new()
 		support.text = "پشتیبانی (۳۰ آذوقه)"
+		support.disabled = str(province.get("ownership", "cyrus")) != "cyrus"
 		var province_index := i
 		support.pressed.connect(func(): _support_province(province_index))
 		row.add_child(support)
@@ -1466,6 +1495,9 @@ func _refresh_province_panel() -> void:
 
 func _support_province(index: int) -> void:
 	if campaign_chapter < 3 or index < 0 or index >= provinces.size():
+		return
+	if not _territory_is_controlled(index):
+		message_label.text = "این سرزمین مستقل است؛ برای ادارهٔ آن ابتدا باید در کارزار پیروز شوی."
 		return
 	var province: Dictionary = provinces[index]
 	if int(province.get("stability", 0)) >= 100:
@@ -1484,6 +1516,157 @@ func _support_province(index: int) -> void:
 	_update_hud()
 
 
+
+func _territory_is_controlled(index: int) -> bool:
+	return index >= 0 and index < provinces.size() and str(provinces[index].get("ownership", "cyrus")) == "cyrus"
+
+func _refresh_warfare_panel() -> void:
+	if warfare_list == null:
+		return
+	for child in warfare_list.get_children():
+		child.queue_free()
+	for i in range(provinces.size()):
+		var p: Dictionary = provinces[i]
+		var territory_name := str(p.get("name", "قلمرو"))
+		var controlled := str(p.get("ownership", "cyrus")) == "cyrus"
+		var status := Label.new()
+		status.text = "%s | %s | قدرت دفاعی: %d | ثبات: %d" % [territory_name, "زیر فرمان شاهنشاهی" if controlled else "مستقل", int(p.get("military_strength", 90)), int(p.get("stability", 50))]
+		warfare_list.add_child(status)
+		var row := HBoxContainer.new()
+		if not active_campaign_war.is_empty() and int(active_campaign_war.get("target_index", -1)) == i:
+			var preparation := int(active_campaign_war.get("preparations", 0))
+			var active_label := Label.new()
+			active_label.text = "نبرد فعال | تدارکات: %d/2" % preparation
+			row.add_child(active_label)
+			var prepare_button := Button.new()
+			prepare_button.text = "تدارکات (+۱۴ قدرت)"
+			prepare_button.disabled = preparation >= 2
+			prepare_button.pressed.connect(_prepare_campaign_war)
+			row.add_child(prepare_button)
+			var resolve_button := Button.new()
+			resolve_button.text = "محاسبهٔ نتیجهٔ نبرد"
+			resolve_button.pressed.connect(_resolve_campaign_war)
+			row.add_child(resolve_button)
+		elif active_campaign_war.is_empty():
+			var action := Button.new()
+			action.text = "آغاز نبرد دفاعی" if controlled else "اعلام لشکرکشی"
+			var target_index := i
+			action.pressed.connect(func(): _begin_campaign_war(target_index))
+			row.add_child(action)
+		else:
+			var busy := Label.new()
+			busy.text = "پس از پایان کارزار جاری در دسترس است."
+			row.add_child(busy)
+		warfare_list.add_child(row)
+	if not last_war_result.is_empty():
+		var result_label := Label.new()
+		result_label.text = "آخرین نتیجه: " + last_war_result
+		result_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		warfare_list.add_child(result_label)
+
+func _begin_campaign_war(index: int) -> void:
+	if campaign_chapter < 3 or index < 0 or index >= provinces.size() or not active_campaign_war.is_empty():
+		return
+	var p: Dictionary = provinces[index]
+	var defensive := str(p.get("ownership", "cyrus")) == "cyrus"
+	active_campaign_war = {"target_index": index, "defensive": defensive, "preparations": 0}
+	var territory_name := str(p.get("name", "قلمرو"))
+	message_label.text = ("نیروهای دشمن به مرز %s نزدیک شده‌اند؛ برای دفاع تدارکات فراهم کن." if defensive else "فرمان لشکرکشی به %s صادر شد؛ پیش از نبرد می‌توانی تدارکات آماده کنی.") % territory_name
+	_save_game(false)
+	_refresh_warfare_panel()
+	_update_hud()
+
+func _prepare_campaign_war() -> void:
+	if active_campaign_war.is_empty():
+		return
+	var preparations := int(active_campaign_war.get("preparations", 0))
+	if preparations >= 2:
+		message_label.text = "تدارکات این کارزار به سقف خود رسیده است."
+		return
+	if food < 25 or wood < 20:
+		message_label.text = "برای تدارکات به ۲۵ آذوقه و ۲۰ چوب نیاز داری."
+		return
+	food -= 25
+	wood -= 20
+	active_campaign_war["preparations"] = preparations + 1
+	message_label.text = "تدارکات کارزار آماده شد؛ قدرت ارتش ۱۴ واحد افزایش یافت."
+	_save_game(false)
+	_refresh_warfare_panel()
+	_update_hud()
+
+func _campaign_army_power() -> int:
+	var power := 52
+	for unit in units:
+		if not is_instance_valid(unit) or unit.is_worker:
+			continue
+		match unit.unit_role:
+			"guard": power += 14
+			"archer": power += 13
+			"infantry": power += 12
+			_: power += 10
+		if unit.is_hero:
+			power += 8
+	return power + int(active_campaign_war.get("preparations", 0)) * 14
+
+func _resolve_campaign_war(player_power_override: int = -1, enemy_power_override: int = -1) -> void:
+	if active_campaign_war.is_empty():
+		return
+	var index := int(active_campaign_war.get("target_index", -1))
+	if index < 0 or index >= provinces.size():
+		active_campaign_war = {}
+		return
+	var p: Dictionary = provinces[index]
+	var defensive := bool(active_campaign_war.get("defensive", false))
+	var player_power := _campaign_army_power() if player_power_override < 0 else player_power_override
+	var enemy_power := int(p.get("military_strength", 90)) + (8 if defensive else 0)
+	if enemy_power_override >= 0:
+		enemy_power = enemy_power_override
+	var margin := player_power - enemy_power
+	var territory_name := str(p.get("name", "قلمرو"))
+	if margin >= 0:
+		if defensive:
+			p["stability"] = mini(100, int(p.get("stability", 50)) + 12)
+			p["satisfaction"] = mini(100, int(p.get("satisfaction", 50)) + 8)
+			p["unrest"] = maxi(0, int(p.get("unrest", 0)) - 8)
+			last_war_result = "دفاع موفق از %s؛ قلمرو حفظ شد." % territory_name
+			message_label.text = "نیروهای شاهنشاهی تهدید مرز %s را عقب راندند و قلمرو را حفظ کردند." % territory_name
+		else:
+			p["ownership"] = "cyrus"
+			p["stability"] = maxi(45, int(p.get("stability", 50)))
+			p["satisfaction"] = maxi(45, int(p.get("satisfaction", 50)))
+			p["unrest"] = mini(45, int(p.get("unrest", 20)))
+			p["prosperity"] = mini(100, int(p.get("prosperity", 50)) + 5)
+			last_war_result = "%s به قلمرو شاهنشاهی پیوست." % territory_name
+			message_label.text = "پیروزی! %s به قلمرو شاهنشاهی پیوست و اکنون می‌توانی آن را اداره کنی." % territory_name
+			for diplomacy_state in diplomacy:
+				if str(diplomacy_state.get("name", "")) == territory_name:
+					diplomacy_state["relation"] = 60
+					diplomacy_state["alliance"] = false
+					diplomacy_state["trade"] = false
+					diplomacy_state["pact"] = false
+	else:
+		if defensive and (margin <= -18 or int(p.get("stability", 50)) < 35):
+			p["ownership"] = "independent"
+			p["stability"] = maxi(15, int(p.get("stability", 50)) - 25)
+			p["satisfaction"] = maxi(10, int(p.get("satisfaction", 50)) - 20)
+			p["unrest"] = mini(100, int(p.get("unrest", 0)) + 30)
+			last_war_result = "%s پس از شکست سنگین از کنترل شاهنشاهی خارج شد." % territory_name
+			message_label.text = "شکست سنگین! %s از کنترل شاهنشاهی خارج شد و استقلال خود را بازیافت." % territory_name
+		else:
+			p["stability"] = maxi(10, int(p.get("stability", 50)) - 12)
+			last_war_result = "کارزار %s با شکست پایان یافت؛ قلمرو تغییر نکرد." % territory_name
+			message_label.text = "نبرد شکست خورد؛ %s همچنان در وضعیت پیشین باقی ماند." % territory_name
+		treasury = maxi(0, treasury - 10)
+		food = maxi(0, food - 10)
+	provinces[index] = p
+	active_campaign_war = {}
+	_save_game(false)
+	_refresh_warfare_panel()
+	_refresh_province_panel()
+	_refresh_governance_panel()
+	_refresh_diplomacy_panel()
+	_update_hud()
+
 func _ensure_governance_data() -> void:
 	for i in range(provinces.size()):
 		var p: Dictionary = provinces[i]
@@ -1496,6 +1679,15 @@ func _ensure_governance_data() -> void:
 		p["petition_clock"] = int(p.get("petition_clock", 0))
 		p["policy"] = str(p.get("policy", "balanced"))
 		if not PROVINCE_POLICIES.has(p["policy"]): p["policy"] = "balanced"
+		var territory_name := str(p.get("name", ""))
+		var default_owner := "cyrus" if territory_name == "ماد" else "independent"
+		p["ownership"] = str(p.get("ownership", default_owner))
+		var default_strength := 90
+		match territory_name:
+			"ماد": default_strength = 84
+			"لیدیه": default_strength = 98
+			"بابل": default_strength = 112
+		p["military_strength"] = maxi(40, int(p.get("military_strength", default_strength)))
 		provinces[i] = p
 
 func _refresh_governance_panel() -> void:
@@ -1505,6 +1697,11 @@ func _refresh_governance_panel() -> void:
 		child.queue_free()
 	for i in range(provinces.size()):
 		var p: Dictionary = provinces[i]
+		if str(p.get("ownership", "cyrus")) != "cyrus":
+			var unavailable := Label.new()
+			unavailable.text = "%s: مستقل است؛ پس از پیروزی در کارزار، ادارهٔ آن فعال می‌شود." % p.get("name", "قلمرو")
+			governance_list.add_child(unavailable)
+			continue
 		var section := VBoxContainer.new()
 		var info := Label.new()
 		var governor_name := str(p.get("governor", "بدون والی"))
@@ -1619,6 +1816,8 @@ func _answer_petition(index: int, accepted: bool) -> void:
 func _governance_tick() -> void:
 	for i in range(provinces.size()):
 		var p: Dictionary = provinces[i]
+		if str(p.get("ownership", "cyrus")) != "cyrus":
+			continue
 		var tax := int(p.get("tax_rate", 10))
 		var skill := int(GOVERNOR_SKILLS.get(str(p.get("governor", "")), 0))
 		var base_income := maxi(0, int(tax / 5) + skill - 1)
@@ -1987,6 +2186,12 @@ func _unhandled_input(event: InputEvent) -> void:
 					_refresh_diplomacy_panel()
 				else:
 					message_label.text = "دیوان روابط خارجی در فصل پادشاهی فعال می‌شود."
+			KEY_W:
+				if campaign_chapter >= 3:
+					warfare_panel.visible = not warfare_panel.visible
+					_refresh_warfare_panel()
+				else:
+					message_label.text = "نقشهٔ قدرت و لشکرکشی در فصل پادشاهی فعال می‌شود."
 			KEY_T:
 				_train_unit("infantry")
 			KEY_Y:
@@ -2656,6 +2861,8 @@ func _save_game(show_message: bool = true) -> void:
 	save.set_value("empire", "event_cooldown", empire_event_cooldown)
 	save.set_value("diplomacy", "states", diplomacy)
 	save.set_value("diplomacy", "reinforcements_spawned", allied_reinforcements_spawned)
+	save.set_value("warfare", "active_campaign_war", active_campaign_war)
+	save.set_value("warfare", "last_war_result", last_war_result)
 	var positions: Array[Vector3] = []
 	for unit in units:
 		if is_instance_valid(unit):
@@ -2726,10 +2933,13 @@ func _load_game() -> void:
 	_ensure_governance_data()
 	diplomacy = save.get_value("diplomacy", "states", diplomacy)
 	allied_reinforcements_spawned = bool(save.get_value("diplomacy", "reinforcements_spawned", false))
+	active_campaign_war = save.get_value("warfare", "active_campaign_war", {})
+	last_war_result = str(save.get_value("warfare", "last_war_result", last_war_result))
 	if battle_active and allied_reinforcements_spawned:
 		_spawn_allied_reinforcements(false, true)
 	_refresh_province_panel()
 	_refresh_diplomacy_panel()
+	_refresh_warfare_panel()
 	_refresh_governance_panel()
 	_refresh_empire_event_panel()
 	_apply_seasonal_visuals()

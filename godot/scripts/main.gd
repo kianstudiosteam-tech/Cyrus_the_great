@@ -47,6 +47,11 @@ var province_panel: PanelContainer
 var province_list: VBoxContainer
 var diplomacy_panel: PanelContainer
 var diplomacy_list: VBoxContainer
+var governance_panel: PanelContainer
+var governance_list: VBoxContainer
+var treasury := 80
+var governance_cycle := 0
+const GOVERNOR_CANDIDATES: Array[String] = ["آرتافرن", "فرَوَرتیش", "مَرتیا", "اَرته‌وَرد", "بَرزین"]
 var diplomacy: Array = [
 	{"name": "ماد", "relation": 78, "trade": false, "pact": false, "alliance": false},
 	{"name": "لیدیه", "relation": 42, "trade": false, "pact": false, "alliance": false},
@@ -79,6 +84,8 @@ func _ready() -> void:
 	_spawn_initial_units()
 	_spawn_enemy_patrol()
 	_load_game()
+	_ensure_governance_data()
+	_refresh_governance_panel()
 	_update_hud()
 
 func _build_world() -> void:
@@ -730,6 +737,29 @@ func _build_hud() -> void:
 	close_diplomacy.pressed.connect(func(): diplomacy_panel.visible = false)
 	diplomacy_box.add_child(close_diplomacy)
 	_refresh_diplomacy_panel()
+	governance_panel = PanelContainer.new()
+	governance_panel.position = Vector2(330, 75)
+	governance_panel.custom_minimum_size = Vector2(700, 500)
+	governance_panel.visible = false
+	root.add_child(governance_panel)
+	var governance_box := VBoxContainer.new()
+	governance_panel.add_child(governance_box)
+	var governance_title := Label.new()
+	governance_title.text = "دیوان کشورداری | والیان، مالیات و دادخواهی"
+	governance_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	governance_title.add_theme_font_size_override("font_size", 22)
+	governance_box.add_child(governance_title)
+	var governance_note := Label.new()
+	governance_note.text = "تصمیم‌های اداری بر رضایت مردم، ثبات قلمرو و خزانه اثر می‌گذارند."
+	governance_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	governance_box.add_child(governance_note)
+	governance_list = VBoxContainer.new()
+	governance_box.add_child(governance_list)
+	var close_governance := Button.new()
+	close_governance.text = "بستن دیوان کشورداری"
+	close_governance.pressed.connect(func(): governance_panel.visible = false)
+	governance_box.add_child(close_governance)
+	_refresh_governance_panel()
 
 func _refresh_diplomacy_panel() -> void:
 	if diplomacy_list == null:

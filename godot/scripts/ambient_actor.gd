@@ -127,12 +127,14 @@ func _nearest_threat() -> Vector3:
 func _process(delta: float) -> void:
 	if route_points.size() < 2:
 		return
-	if actor_kind == "farmer" and weather_state in ["rain", "storm", "snow"] and shelter_position != Vector3.ZERO:
-		if _move_toward_point(shelter_position, delta):
-			_set_behavior_state("sheltered")
-		else:
-			_set_behavior_state("seeking_shelter")
-		return
+	if actor_kind == "farmer":
+		if weather_state in ["rain", "storm", "snow"] and shelter_position != Vector3.ZERO:
+			if _move_toward_point(shelter_position, delta):
+				_set_behavior_state("sheltered")
+			else:
+				_set_behavior_state("seeking_shelter")
+			return
+		_set_behavior_state("working")
 	if actor_kind == "guard":
 		var threat := _nearest_threat()
 		if threat != Vector3.ZERO:

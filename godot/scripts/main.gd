@@ -52,6 +52,7 @@ var diplomacy: Array = [
 	{"name": "لیدیه", "relation": 42, "trade": false, "pact": false, "alliance": false},
 	{"name": "بابل", "relation": 55, "trade": false, "pact": false, "alliance": false}
 ]
+var allied_reinforcements_spawned := false
 var campaign_button: Button
 var player_buildings_root: Node3D
 var built_structures: Array[Dictionary] = []
@@ -785,6 +786,9 @@ func _diplomacy_trade(index: int) -> void:
 	var state: Dictionary = diplomacy[index]
 	if bool(state.get("trade", false)):
 		return
+	if int(state.get("relation", 0)) < 40:
+		message_label.text = "فرستادگان %s پیشنهاد بازرگانی را نپذیرفتند؛ رابطه باید دست‌کم ۴۰ باشد." % state.get("name", "آن دربار")
+		return
 	if wood < 40:
 		message_label.text = "برای پیشنهاد بازرگانی به ۴۰ چوب نیاز داری."
 		return
@@ -792,13 +796,16 @@ func _diplomacy_trade(index: int) -> void:
 	state["trade"] = true
 	diplomacy[index] = state
 	_apply_diplomacy_change(index, 12, 0, 8)
-	message_label.text = "راه بازرگانی با %s گشوده شد؛ رابطه و رونق بهتر شد." % state.get("name", "آن دربار")
+	message_label.text = "فرستادگان %s پیمان بازرگانی را پذیرفتند؛ از این پس هر چرخهٔ اقتصاد درآمدی به شهر می‌رسد." % state.get("name", "آن دربار")
 
 func _diplomacy_pact(index: int) -> void:
 	if campaign_chapter < 3 or index < 0 or index >= diplomacy.size():
 		return
 	var state: Dictionary = diplomacy[index]
 	if bool(state.get("pact", false)):
+		return
+	if int(state.get("relation", 0)) < 55:
+		message_label.text = "دربار %s هنوز به پیمان عدم تعرض اعتماد ندارد؛ رابطه باید به ۵۵ برسد." % state.get("name", "آن دربار")
 		return
 	if food < 35:
 		message_label.text = "برای فرستادن هیئت و پیشکش پیمان به ۳۵ آذوقه نیاز داری."
@@ -807,7 +814,7 @@ func _diplomacy_pact(index: int) -> void:
 	state["pact"] = true
 	diplomacy[index] = state
 	_apply_diplomacy_change(index, 17, 10, 0)
-	message_label.text = "پیمان عدم تعرض با %s پذیرفته شد." % state.get("name", "آن دربار")
+	message_label.text = "دربار %s پیمان عدم تعرض را پذیرفت؛ کاروان در برابر حمله‌ها مقاوم‌تر خواهد بود." % state.get("name", "آن دربار")
 
 func _diplomacy_alliance(index: int) -> void:
 	if campaign_chapter < 3 or index < 0 or index >= diplomacy.size():
@@ -826,7 +833,7 @@ func _diplomacy_alliance(index: int) -> void:
 	state["alliance"] = true
 	diplomacy[index] = state
 	_apply_diplomacy_change(index, 10, 15, 5)
-	message_label.text = "اتحاد سیاسی با %s برقرار شد؛ این تصمیم در وضعیت قلمرو اثر گذاشت." % state.get("name", "آن دربار")
+	message_label.text = "دربار %s اتحاد را پذیرفت؛ در نبرد گذرگاه، نیروهای کمکی متحد به ارتش می‌پیوندند." % state.get("name", "آن دربار")
 
 func _refresh_province_panel() -> void:
 	if province_list == null:
@@ -906,6 +913,7 @@ func get_enemy_units() -> Array[CyrusRTSUnit]:
 
 func _start_kingdom_battle() -> void:
 	battle_active = true
+	_spawn_allied_reinforcements(true)
 	battle_defeated = 0
 	battle_wave = 1
 	convoy_health = 100
@@ -914,6 +922,38 @@ func _start_kingdom_battle() -> void:
 	_spawn_kingdom_battle_units(KINGDOM_BATTLE_WAVES[0])
 	_save_game(false)
 	_update_hud()
+
+func _spawn_allied_reinforcements(mark_as_spawned: bool = true) -> void:
+	if allied_reinforcements_spawned:
+		return
+	var allies := 0
+	for state in diplomacy:
+		if bool(state.get("alliance", false)):
+			allies += 1
+	for i in range(allies):
+		var ally := UnitScript.new() as CyrusRTSUnit
+		ally.is_player = true
+		ally.unit_role = "guard"
+		ally.name = "نیروی کمکی متحد %d" % (i + 1)
+		add_child(ally)
+		ally.position = Vector3(105.0 + float(i % 2) * 3.0, 0, 34.0 + float(i / 2) * 3.0)
+		units.append(ally)
+	if mark_as_spawned:
+		allied_reinforcements_spawned = true
+
+func get_convoy_damage() -> int:
+	for state in diplomacy:
+		if bool(state.get("pact", false)):
+			return 6
+	return 8
+
+func _apply_diplomatic_economy() -> void:
+	var active_routes := 0
+	for state in diplomacy:
+		if bool(state.get("trade", false)):
+			active_routes += 1
+	wood += active_routes * 4
+	food += active_routes * 3
 
 func _create_convoy_marker() -> void:
 	if is_instance_valid(convoy_marker):
@@ -1176,6 +1216,7 @@ func _process(delta: float) -> void:
 			economy_clock = 0.0
 			wood += markets_built * 6
 			food += granaries_built * 8
+			_apply_diplomatic_economy()
 			if food >= 20 and population < 500:
 				food -= 20
 				population += 1
@@ -1498,6 +1539,7 @@ func _save_game(show_message: bool = true) -> void:
 	save.set_value("battle", "convoy_active", convoy_active)
 	save.set_value("empire", "provinces", provinces)
 	save.set_value("diplomacy", "states", diplomacy)
+	save.set_value("diplomacy", "reinforcements_spawned", allied_reinforcements_spawned)
 	var positions: Array[Vector3] = []
 	for unit in units:
 		if is_instance_valid(unit):
@@ -1546,6 +1588,9 @@ func _load_game() -> void:
 		_spawn_kingdom_battle_units(maxi(0, remaining_in_wave))
 	provinces = save.get_value("empire", "provinces", provinces)
 	diplomacy = save.get_value("diplomacy", "states", diplomacy)
+	allied_reinforcements_spawned = bool(save.get_value("diplomacy", "reinforcements_spawned", false))
+	if battle_active and allied_reinforcements_spawned:
+		_spawn_allied_reinforcements(false)
 	_refresh_province_panel()
 	_refresh_diplomacy_panel()
 	var positions: Array = save.get_value("army", "player_positions", [])

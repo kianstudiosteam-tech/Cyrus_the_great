@@ -117,6 +117,34 @@ func _run_smoke_test() -> void:
 
 	world.call("_ensure_governance_data")
 	_expect(world.get("governance_panel") != null, "Governance panel should be created")
+	_expect(world.get("provinces")[0].get("policy", "") == "balanced", "New provinces should start with balanced administration")
+	world.call("_cycle_province_policy", 0)
+	_expect(world.get("provinces")[0]["policy"] == "development", "Policy cycling should select development after balanced")
+	var policy_province: Dictionary = world.get("provinces")[0]
+	policy_province["policy"] = "development"
+	policy_province["prosperity"] = 50
+	world.get("provinces")[0] = policy_province
+	world.call("_governance_tick")
+	_expect(world.get("provinces")[0]["prosperity"] > 50, "Development policy should improve provincial prosperity")
+	policy_province = world.get("provinces")[0]
+	policy_province["policy"] = "revenue"
+	policy_province["governor"] = "آرتافرن"
+	policy_province["tax_rate"] = 15
+	policy_province["satisfaction"] = 60
+	policy_province["unrest"] = 10
+	world.get("provinces")[0] = policy_province
+	var revenue_treasury_before: int = world.get("treasury")
+	world.call("_governance_tick")
+	_expect(world.get("treasury") > revenue_treasury_before, "Revenue policy and skilled governor should generate treasury income")
+	_expect(world.get("provinces")[0]["satisfaction"] < 60, "Revenue policy should trade public satisfaction for higher income")
+	policy_province = world.get("provinces")[0]
+	policy_province["policy"] = "relief"
+	policy_province["satisfaction"] = 50
+	policy_province["unrest"] = 20
+	world.get("provinces")[0] = policy_province
+	world.call("_governance_tick")
+	_expect(world.get("provinces")[0]["satisfaction"] > 50, "Relief policy should improve satisfaction")
+	_expect(world.get("provinces")[0]["unrest"] < 20, "Relief policy should reduce unrest")
 	var governance_before: Dictionary = world.get("provinces")[0].duplicate(true)
 	world.call("_appoint_governor", 0)
 	_expect(world.get("provinces")[0]["governor"] != governance_before["governor"], "Governor appointment should rotate the official")
@@ -148,6 +176,7 @@ func _run_smoke_test() -> void:
 	world.call("_load_game")
 	_expect(world.get("treasury") == treasury_saved, "Treasury should persist after loading")
 	_expect(world.get("provinces")[0].has("governor"), "Governor assignments should persist after loading")
+	_expect(world.get("provinces")[0].has("policy"), "Provincial administration policy should persist after loading")
 	var test_unit = load("res://scripts/unit.gd").new()
 	world.add_child(test_unit)
 	await process_frame

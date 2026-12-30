@@ -18,6 +18,9 @@ var threat_positions: Array[Vector3] = []
 var behavior_state := "working"
 var market_stop_latched := false
 var market_pause_remaining := 0.0
+var social_label: Label3D
+var social_message_time := 0.0
+var social_dialogue_text := ""
 
 func _ready() -> void:
 	if actor_kind == "caravan":
@@ -90,6 +93,22 @@ func _build_caravan() -> void:
 	cargo.material_override = cargo_material
 	add_child(cargo)
 
+func show_social_dialogue(text: String) -> void:
+	social_dialogue_text = text
+	social_message_time = 4.5
+	if social_label == null:
+		social_label = Label3D.new()
+		social_label.name = "SocialDialogueBubble"
+		social_label.position = Vector3(0, 3.0, 0)
+		social_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		social_label.font_size = 30
+		social_label.outline_size = 8
+		social_label.modulate = Color("#fff0c9")
+		social_label.pixel_size = 0.012
+		add_child(social_label)
+	social_label.text = text
+	social_label.visible = true
+
 func configure_environment(weather: String, market_at: Vector3, shelter_at: Vector3, threats: Array[Vector3]) -> void:
 	weather_state = weather
 	market_position = market_at
@@ -125,6 +144,10 @@ func _nearest_threat() -> Vector3:
 	return nearest
 
 func _process(delta: float) -> void:
+	if social_message_time > 0.0:
+		social_message_time = maxf(0.0, social_message_time - delta)
+		if social_message_time == 0.0 and social_label != null:
+			social_label.visible = false
 	if route_points.size() < 2:
 		return
 	if actor_kind == "farmer":

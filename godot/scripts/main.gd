@@ -48,6 +48,11 @@ var seasonal_crop_materials: Array[StandardMaterial3D] = []
 var seasonal_tree_materials: Array[StandardMaterial3D] = []
 var wet_ground_surfaces: Array[MeshInstance3D] = []
 var snow_ground_surfaces: Array[MeshInstance3D] = []
+var smoke_emitters: Array[GPUParticles3D] = []
+var city_lantern_lights: Array[OmniLight3D] = []
+var day_clock := 0.5
+var day_night_elapsed := 0.0
+var animated_river_material: ShaderMaterial
 var weather_particles: GPUParticles3D
 var weather_process_material: ParticleProcessMaterial
 var rain_particle_material: StandardMaterial3D
@@ -657,7 +662,23 @@ func _build_kingdom_map() -> void:
 	river.position = Vector3(112, 0.035, 0)
 	var water := StandardMaterial3D.new()
 	water.albedo_color = Color("#477c86")
-	river.material_override = water
+	animated_river_material = ShaderMaterial.new()
+	var river_shader := Shader.new()
+	river_shader.code = """
+shader_type spatial;
+render_mode cull_disabled;
+uniform vec4 water_tint : source_color = vec4(0.20, 0.43, 0.51, 1.0);
+void fragment() {
+	float wave_a = sin(UV.x * 36.0 + TIME * 1.4) * 0.035;
+	float wave_b = sin(UV.y * 52.0 - TIME * 0.9) * 0.025;
+	float shimmer = 0.94 + wave_a + wave_b;
+	ALBEDO = water_tint.rgb * shimmer;
+	ROUGHNESS = 0.2;
+	METALLIC = 0.12;
+}
+"""
+	animated_river_material.shader = river_shader
+	river.material_override = animated_river_material
 	add_child(river)
 	var bridge := MeshInstance3D.new()
 	var bridge_mesh := BoxMesh.new()
@@ -688,6 +709,77 @@ func _build_kingdom_map() -> void:
 	_spawn_npc("مَرتیا", "کشاورز دشت", Vector3(50, 0, 62), ["محصول دشت به آب و انبار مناسب وابسته است.", "انبار غله در سال کم‌باران به مردم کمک می‌کند."])
 	_spawn_npc("اَرته‌وَرد", "سنگ‌تراش", Vector3(-76, 0, -30), ["ساختمان‌های بزرگ به سنگ و نیروی ماهر نیاز دارند.", "سنگ مرغوب را در برآمدگی‌های شمال غربی پیدا می‌کنی."])
 	_spawn_npc("بَرزین", "نمایندهٔ آبادی‌ها", Vector3(-56, 0, 52), ["آبادی‌های دورتر می‌خواهند صدایشان در مرکز شنیده شود.", "راه، بازار، انبار و گفت‌وگو پایه‌های پایداری یک سرزمین‌اند."])
+	_build_kingdom_ambience()
+
+
+func _build_kingdom_ambience() -> void:
+	# Small, inexpensive chimney smoke plumes around the palace and workshops.
+	var smoke_mesh := SphereMesh.new()
+	smoke_mesh.radius = 0.22
+	smoke_mesh.height = 0.44
+	var smoke_material := StandardMaterial3D.new()
+	smoke_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	smoke_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	smoke_material.albedo_color = Color(0.62, 0.64, 0.65, 0.28)
+	smoke_mesh.material = smoke_material
+	for chimney_at in [Vector3(-20, 9.0, -8), Vector3(45, 6.2, -28), Vector3(-61, 6.0, 36)]:
+		var smoke := GPUParticles3D.new()
+		smoke.name = "CityChimneySmoke"
+		smoke.amount = 22
+		smoke.lifetime = 4.5
+		smoke.preprocess = 2.0
+		smoke.emitting = true
+		smoke.position = chimney_at
+		smoke.visibility_aabb = AABB(Vector3(-5, -2, -5), Vector3(10, 14, 10))
+		var process_material := ParticleProcessMaterial.new()
+		process_material.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
+		process_material.emission_sphere_radius = 0.28
+		process_material.direction = Vector3(0.0, 1.0, 0.0)
+		process_material.spread = 18.0
+		process_material.gravity = Vector3(0.0, 0.45, 0.0)
+		process_material.initial_velocity_min = 0.35
+		process_material.initial_velocity_max = 0.8
+		process_material.scale_min = 0.55
+		process_material.scale_max = 1.25
+		smoke.process_material = process_material
+		smoke.draw_pass_1 = smoke_mesh
+		add_child(smoke)
+		smoke_emitters.append(smoke)
+	# Warm, low-range lamps are enabled only during the darker part of the day.
+	for lamp_at in [Vector3(-12, 3.1, 4), Vector3(34, 2.8, -20), Vector3(40, 2.8, 30), Vector3(-62, 2.8, 38), Vector3(72, 2.8, 8), Vector3(-48, 2.8, -42)]:
+		var lantern := MeshInstance3D.new()
+		var lantern_mesh := SphereMesh.new()
+		lantern_mesh.radius = 0.28
+		lantern_mesh.height = 0.56
+		lantern.mesh = lantern_mesh
+		lantern.position = lamp_at
+		var lantern_material := StandardMaterial3D.new()
+		lantern_material.albedo_color = Color("#d7a45a")
+		lantern_material.emission_enabled = true
+		lantern_material.emission = Color("#ffb85a")
+		lantern_material.emission_energy_multiplier = 1.2
+		lantern.material_override = lantern_material
+		add_child(lantern)
+		var glow := OmniLight3D.new()
+		glow.position = lamp_at
+		glow.light_color = Color("#ffbd72")
+		glow.light_energy = 0.0
+		glow.omni_range = 10.0
+		glow.shadow_enabled = false
+		add_child(glow)
+		city_lantern_lights.append(glow)
+	_update_city_lighting()
+
+func _daylight_factor() -> float:
+	return 0.18 + 0.82 * (0.5 + 0.5 * sin(day_clock * TAU - PI * 0.5))
+
+func _update_city_lighting() -> void:
+	var daylight := _daylight_factor()
+	var night_factor := clampf((0.52 - daylight) / 0.34, 0.0, 1.0)
+	for lamp in city_lantern_lights:
+		if is_instance_valid(lamp):
+			lamp.light_energy = 0.0 if night_factor < 0.05 else 0.85 * night_factor
+			lamp.visible = night_factor >= 0.05
 
 func _build_camera() -> void:
 	camera = Camera3D.new()
@@ -1618,7 +1710,7 @@ func _apply_seasonal_visuals() -> void:
 			snow_patch.visible = show_snow_cover
 	if seasonal_light != null and is_instance_valid(seasonal_light):
 		seasonal_light.light_color = light_tints[season] * weather_tint
-		seasonal_light.light_energy = energy_values[season] * (0.82 if current_weather == "storm" else (0.9 if current_weather == "rain" else 1.0))
+		seasonal_light.light_energy = energy_values[season] * (0.82 if current_weather == "storm" else (0.9 if current_weather == "rain" else 1.0)) * _daylight_factor()
 	_configure_precipitation()
 
 func _build_weather_particles() -> void:
@@ -1705,6 +1797,15 @@ func _configure_precipitation() -> void:
 
 func _process(delta: float) -> void:
 	if campaign_chapter >= 3:
+		day_night_elapsed += delta
+		if day_night_elapsed >= 0.35:
+			day_night_elapsed = 0.0
+			day_clock = fposmod(day_clock + 0.00035, 1.0)
+			if seasonal_light != null and is_instance_valid(seasonal_light):
+				var daylight := _daylight_factor()
+				var base_energy: float = [1.55, 1.65, 1.35, 1.05][clampi(season_index, 0, 3)]
+				seasonal_light.light_energy = base_energy * daylight * (0.82 if current_weather == "storm" else (0.9 if current_weather == "rain" else 1.0))
+			_update_city_lighting()
 		economy_clock += delta
 		if economy_clock >= 12.0:
 			economy_clock = 0.0

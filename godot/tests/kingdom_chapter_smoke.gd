@@ -257,6 +257,23 @@ func _run_smoke_test() -> void:
 	_expect(world.get("weather_index") == 1, "Weather cycle position should persist after loading")
 	_expect(world.get("current_weather") == "rain", "Current weather should persist after loading")
 
+	# Visible precipitation profiles for rain, storm and snow.
+	var precipitation = world.get("weather_particles")
+	_expect(precipitation != null, "Kingdom chapter should create a precipitation particle system")
+	world.set("current_weather", "rain")
+	world.call("_configure_precipitation")
+	_expect(precipitation.emitting, "Rain weather should enable visible precipitation")
+	_expect(precipitation.amount == 300, "Rain should use its moderate particle profile")
+	world.set("current_weather", "storm")
+	world.call("_configure_precipitation")
+	_expect(precipitation.emitting and precipitation.amount == 460, "Storm should use a denser, faster rain profile")
+	world.set("current_weather", "snow")
+	world.call("_configure_precipitation")
+	_expect(precipitation.emitting and precipitation.amount == 190, "Snow should enable a lighter, slower particle profile")
+	world.set("current_weather", "clear")
+	world.call("_configure_precipitation")
+	_expect(not precipitation.emitting, "Clear weather should stop precipitation particles")
+
 	if failed:
 		quit(1)
 	else:

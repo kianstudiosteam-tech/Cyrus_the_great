@@ -38,17 +38,33 @@ func _run_smoke_test() -> void:
 	_expect(world.get("player_buildings_root").get_child_count() == 3, "Repeated loading should not duplicate constructed buildings")
 	_expect(world.get("mission_step") == 3, "Building the royal hall should unlock the kingdom battle")
 	_expect(world.get("battle_active") == true, "Building the royal hall should start the northern passage battle")
-	_expect(world.get("battle_units").size() == 6, "The battle should spawn six dedicated enemy units")
+	_expect(world.get("battle_units").size() == 4, "The first battle wave should spawn four enemies")
 	var first_battle_enemy = world.get("battle_units")[0]
 	first_battle_enemy.apply_damage(10000.0)
 	_expect(world.get("battle_defeated") == 1, "Defeating an enemy should advance the battle objective")
 	world.call("_load_game")
-	_expect(world.get("battle_units").size() == 5, "Loading mid-battle should restore only the remaining enemies")
+	_expect(world.get("battle_units").size() == 3, "Loading mid-wave should restore only the remaining enemies")
 	for battle_enemy in world.get("battle_units"):
 		if is_instance_valid(battle_enemy):
 			battle_enemy.apply_damage(10000.0)
-	_expect(world.get("mission_step") == 4, "Defeating all six enemies should complete the battle objective")
-	_expect(world.get("battle_active") == false, "The battle should end after all enemies are defeated")
+	_expect(world.get("battle_wave") == 2, "Clearing wave one should launch wave two")
+	_expect(world.get("battle_units").size() == 5, "The second wave should contain five enemies")
+	for battle_enemy in world.get("battle_units").slice(0, 2):
+		if is_instance_valid(battle_enemy):
+			battle_enemy.apply_damage(10000.0)
+	world.call("_load_game")
+	_expect(world.get("battle_units").size() == 3, "Loading wave two should preserve its remaining enemy count")
+	for battle_enemy in world.get("battle_units"):
+		if is_instance_valid(battle_enemy):
+			battle_enemy.apply_damage(10000.0)
+	_expect(world.get("battle_wave") == 3, "Clearing wave two should launch the final wave")
+	_expect(world.get("battle_units").size() == 6, "The final wave should contain six enemies")
+	for battle_enemy in world.get("battle_units"):
+		if is_instance_valid(battle_enemy):
+			battle_enemy.apply_damage(10000.0)
+	_expect(world.get("battle_defeated") == 15, "All three waves should account for fifteen enemies")
+	_expect(world.get("mission_step") == 4, "Defeating all waves should complete the battle objective")
+	_expect(world.get("battle_active") == false, "The battle should end after all waves are defeated")
 
 	var wood_before: int = world.get("wood")
 	world.set("markets_built", 1)

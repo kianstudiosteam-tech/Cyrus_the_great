@@ -923,14 +923,18 @@ func _start_kingdom_battle() -> void:
 	_save_game(false)
 	_update_hud()
 
-func _spawn_allied_reinforcements(mark_as_spawned: bool = true) -> void:
-	if allied_reinforcements_spawned:
+func _spawn_allied_reinforcements(mark_as_spawned: bool = true, restoring: bool = false) -> void:
+	if allied_reinforcements_spawned and not restoring:
 		return
 	var allies := 0
 	for state in diplomacy:
 		if bool(state.get("alliance", false)):
 			allies += 1
-	for i in range(allies):
+	var existing_allies := 0
+	for unit in units:
+		if is_instance_valid(unit) and unit.name.begins_with("نیروی کمکی متحد"):
+			existing_allies += 1
+	for i in range(existing_allies, allies):
 		var ally := UnitScript.new() as CyrusRTSUnit
 		ally.is_player = true
 		ally.unit_role = "guard"
@@ -1590,7 +1594,7 @@ func _load_game() -> void:
 	diplomacy = save.get_value("diplomacy", "states", diplomacy)
 	allied_reinforcements_spawned = bool(save.get_value("diplomacy", "reinforcements_spawned", false))
 	if battle_active and allied_reinforcements_spawned:
-		_spawn_allied_reinforcements(false)
+		_spawn_allied_reinforcements(false, true)
 	_refresh_province_panel()
 	_refresh_diplomacy_panel()
 	var positions: Array = save.get_value("army", "player_positions", [])

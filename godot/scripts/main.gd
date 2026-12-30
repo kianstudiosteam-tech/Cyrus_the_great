@@ -741,7 +741,15 @@ func _refresh_diplomacy_panel() -> void:
 		var section := VBoxContainer.new()
 		var status := Label.new()
 		var relation_text := "متحد" if bool(state.get("alliance", false)) else ("پیمان عدم تعرض" if bool(state.get("pact", false)) else ("رابطهٔ تجاری" if bool(state.get("trade", false)) else "بدون پیمان"))
-		status.text = "%s | رابطه: %d/100 | %s" % [state.get("name", "دربار"), int(state.get("relation", 0)), relation_text]
+		var effects: Array[String] = []
+		if bool(state.get("trade", false)):
+			effects.append("درآمد دوره‌ای: ۴ چوب و ۳ آذوقه")
+		if bool(state.get("pact", false)):
+			effects.append("کاهش آسیب کاروان")
+		if bool(state.get("alliance", false)):
+			effects.append("پشتیبانی نظامی در نبرد")
+		var effect_text := " | ".join(effects) if not effects.is_empty() else "بدون امتیاز فعال"
+		status.text = "%s | رابطه: %d/100 | %s\\n%s" % [state.get("name", "دربار"), int(state.get("relation", 0)), relation_text, effect_text]
 		section.add_child(status)
 		var actions := HBoxContainer.new()
 		var trade_button := Button.new()

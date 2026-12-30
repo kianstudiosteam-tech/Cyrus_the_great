@@ -19,6 +19,16 @@ var ambient_behavior_clock := 0.0
 var social_interaction_clock := 0.0
 var social_interaction_count := 0
 var social_pair_cooldowns: Dictionary = {}
+var festival_id := ""
+var festival_time_remaining := 0.0
+var festival_count := 0
+var festival_root: Node3D
+const FESTIVAL_NAMES: Dictionary = {"nowruz":"نوروز", "mehrgan":"مهرگان", "harvest":"جشن برداشت محصول"}
+const FESTIVAL_NOTES: Dictionary = {
+	"nowruz":"بازآفرینی بازی؛ پیوند آیین نوروز با دربار هخامنشی در پژوهش‌ها محل بحث است.",
+	"mehrgan":"بازآفرینی بازی بر پایهٔ سنت مهرگان؛ جزئیات و شکل آن در روزگار هخامنشی قطعی نیست.",
+	"harvest":"جشن فصلی داستانی برای گیم‌پلی؛ بازسازی یک مراسم تاریخی مشخص نیست."
+}
 var hud_label: Label
 var message_label: Label
 var camera_speed := 30.0
@@ -724,8 +734,6 @@ void fragment() {
 	_spawn_city_ambient_life()
 	_build_kingdom_ambience()
 
-
-
 func _assign_kingdom_npc_routes() -> void:
 	var routes: Array[Array] = [
 		[Vector3(44, 0, -10), Vector3(31, 0, -8), Vector3(24, 0, 5), Vector3(40, 0, 12)],
@@ -774,6 +782,110 @@ func _spawn_ambient_actor(kind: String, start: Vector3, route: Array[Vector3], s
 	add_child(actor)
 	ambient_city_actors.append(actor)
 
+func _build_city_festival_visuals() -> void:
+	_clear_city_festival_visuals()
+	if campaign_chapter < 3 or festival_id.is_empty():
+		return
+	festival_root = Node3D.new()
+	festival_root.name = "CityFestival_%s" % festival_id
+	add_child(festival_root)
+	var platform := CylinderMesh.new()
+	platform.top_radius = 4.8
+	platform.bottom_radius = 4.8
+	platform.height = 0.28
+	_festival_add_mesh(platform, Vector3(8, 0.16, 18), Color("#b99a65"))
+	var pole_positions: Array[Vector3] = [Vector3(-10, 0, 7), Vector3(26, 0, 7), Vector3(-10, 0, 29), Vector3(26, 0, 29)]
+	var banner_colors: Array[Color] = [Color("#a94e32"), Color("#d2ad55"), Color("#356d62"), Color("#a94e32")]
+	for i in range(pole_positions.size()):
+		var pole := CylinderMesh.new()
+		pole.top_radius = 0.07
+		pole.bottom_radius = 0.1
+		pole.height = 4.2
+		_festival_add_mesh(pole, pole_positions[i] + Vector3(0, 2.1, 0), Color("#71502f"))
+		var banner := BoxMesh.new()
+		banner.size = Vector3(1.55, 1.05, 0.12)
+		_festival_add_mesh(banner, pole_positions[i] + Vector3(0.82, 3.25, 0), banner_colors[i])
+	for stand_position in [Vector3(0, 0.7, 12), Vector3(16, 0.7, 12), Vector3(0, 0.7, 25)]:
+		var stand := BoxMesh.new()
+		stand.size = Vector3(3.2, 1.35, 1.8)
+		_festival_add_mesh(stand, stand_position, Color("#815b3c"))
+		var canopy := BoxMesh.new()
+		canopy.size = Vector3(3.6, 0.22, 2.1)
+		_festival_add_mesh(canopy, stand_position + Vector3(0, 0.86, 0), Color("#b88c4e"))
+	for lamp_position in [Vector3(-4, 2.5, 10), Vector3(20, 2.5, 10), Vector3(-4, 2.5, 27), Vector3(20, 2.5, 27)]:
+		var lamp := OmniLight3D.new()
+		lamp.position = lamp_position
+		lamp.light_color = Color("#ffd58a")
+		lamp.light_energy = 0.75
+		lamp.omni_range = 8.0
+		lamp.shadow_enabled = false
+		festival_root.add_child(lamp)
+	var crowd_positions: Array[Vector3] = [Vector3(-3, 0, 5), Vector3(4, 0, 4), Vector3(12, 0, 4), Vector3(20, 0, 5), Vector3(-3, 0, 31), Vector3(5, 0, 32), Vector3(14, 0, 32), Vector3(22, 0, 30)]
+	var robe_colors: Array[Color] = [Color("#6e8a75"), Color("#9b6845"), Color("#647b91"), Color("#aa8a4f")]
+	for i in range(crowd_positions.size()):
+		_festival_add_person(crowd_positions[i], robe_colors[i % robe_colors.size()], float(i) * 0.48)
+	var title := Label3D.new()
+	title.text = str(FESTIVAL_NAMES.get(festival_id, "جشن شهر"))
+	title.position = Vector3(8, 6.2, 18)
+	title.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	title.font_size = 46
+	title.outline_size = 9
+	title.modulate = Color("#ffe5a5")
+	title.pixel_size = 0.012
+	festival_root.add_child(title)
+
+func _festival_add_mesh(mesh: Mesh, at: Vector3, tint: Color) -> MeshInstance3D:
+	var instance := MeshInstance3D.new()
+	instance.mesh = mesh
+	instance.position = at
+	var material := StandardMaterial3D.new()
+	material.albedo_color = tint
+	material.roughness = 0.82
+	instance.material_override = material
+	festival_root.add_child(instance)
+	return instance
+
+func _festival_add_person(at: Vector3, robe_color: Color, turn: float) -> void:
+	var body_mesh := CapsuleMesh.new()
+	body_mesh.radius = 0.34
+	body_mesh.height = 1.35
+	var body := _festival_add_mesh(body_mesh, at + Vector3(0, 0.78, 0), robe_color)
+	body.rotation.y = turn
+	var head_mesh := SphereMesh.new()
+	head_mesh.radius = 0.24
+	head_mesh.height = 0.48
+	_festival_add_mesh(head_mesh, at + Vector3(0, 1.62, 0), Color("#bd8c68"))
+
+func _clear_city_festival_visuals() -> void:
+	if festival_root != null and is_instance_valid(festival_root):
+		festival_root.queue_free()
+	festival_root = null
+
+func _start_city_festival(kind: String, duration: float = 48.0) -> void:
+	if not FESTIVAL_NAMES.has(kind) or campaign_chapter < 3:
+		return
+	_clear_city_festival_visuals()
+	festival_id = kind
+	festival_time_remaining = maxf(0.0, duration)
+	festival_count += 1
+	_build_city_festival_visuals()
+	if message_label != null:
+		message_label.text = "%s در میدان شهر برپا شد." % FESTIVAL_NAMES[kind]
+	_update_hud()
+
+func _restore_city_festival_visuals() -> void:
+	if campaign_chapter >= 3 and not festival_id.is_empty() and festival_time_remaining > 0.0:
+		_build_city_festival_visuals()
+
+func _end_city_festival() -> void:
+	_clear_city_festival_visuals()
+	festival_id = ""
+	festival_time_remaining = 0.0
+	if message_label != null:
+		message_label.text = "گردهمایی میدان شهر به پایان رسید؛ زندگی روزمره ادامه دارد."
+	_update_hud()
+	_save_game(false)
+
 func _city_social_lines(actor_kind: String, npc_role: String) -> Array[String]:
 	var public_concern := false
 	for province in provinces:
@@ -784,6 +896,8 @@ func _city_social_lines(actor_kind: String, npc_role: String) -> Array[String]:
 		return ["آذوقه کم شده؛ امیدواریم انبارها و رساندن خوراک به مردم در اولویت باشد.", "مردم دربارهٔ ذخیرهٔ آذوقه و گذراندن روزهای آینده گفت‌وگو می‌کنند."]
 	if public_concern:
 		return ["مردم از تصمیم‌های اخیر نگرانی دارند؛ کاش دادخواست آبادی‌ها زودتر شنیده شود.", "اگر صدای مردم در دیوان شنیده شود، آرامش شهر بیشتر خواهد شد."]
+	if not festival_id.is_empty():
+		return ["میدان شهر آراسته شده؛ امروز مردم از جشن %s سخن می‌گویند." % FESTIVAL_NAMES.get(festival_id, "شهر"), "کاروان‌ها و خانواده‌ها برای دیدار و شادی به میدان آمده‌اند."]
 	if actor_kind == "caravan":
 		if npc_role == "سرپرست بازار" and treasury < 30:
 			return ["خزانهٔ بازار سبک شده؛ شاید وقت سرمایه‌گذاری در راه‌های بازرگانی باشد.", "بار تازه‌ای آورده‌ایم؛ امیدواریم دادوستد به سود مردم باشد."]
@@ -1689,7 +1803,8 @@ func _update_hud() -> void:
 			workers += 1
 	var age_label := "پادشاهی کوروش" if campaign_chapter >= 3 else ("جوانی کوروش" if campaign_chapter == 2 else ("نوجوانی کوروش" if campaign_chapter == 1 else "کودکی کوروش"))
 	var season_label := " | فصل: %s | هوا: %s" % [SEASON_NAMES[season_index], WEATHER_NAMES.get(current_weather, "آفتابی")] if campaign_chapter >= 3 else ""
-	var city_label := " | جمعیت: %d | بازار: %d | انبار: %d | دیوان: %d | خزانه: %d | کاروان: %d | برداشت: %d | گفت‌وگو: %d" % [population, markets_built, granaries_built, royal_halls_built, treasury, ambient_trade_runs, ambient_harvests, social_interaction_count] if campaign_chapter >= 3 else ""
+	var festival_label := " | جشن: %s" % FESTIVAL_NAMES.get(festival_id, "") if not festival_id.is_empty() else ""
+	var city_label := " | جمعیت: %d | بازار: %d | انبار: %d | دیوان: %d | خزانه: %d | کاروان: %d | برداشت: %d | گفت‌وگو: %d%s" % [population, markets_built, granaries_built, royal_halls_built, treasury, ambient_trade_runs, ambient_harvests, social_interaction_count, festival_label] if campaign_chapter >= 3 else ""
 	var convoy_label := " | سلامت کاروان: %d%%" % convoy_health if battle_active else ""
 	hud_label.text = "کوروش بزرگ | %s%s | چوب: %d | سنگ: %d | آذوقه: %d | کارگر: %d | نیرو: %d | دشمن: %d | انتخاب: %d%s%s\\n%s" % [age_label, season_label, wood, stone, food, workers, units.size() - workers, living_enemies, selected_units.size(), city_label, convoy_label, _mission_text()]
 
@@ -1824,6 +1939,7 @@ func _granary_food_yield() -> int:
 	return roundi(granaries_built * 8.0 * _seasonal_food_multiplier())
 
 func _advance_season_and_weather() -> void:
+	var previous_season := season_index
 	season_progress += 1
 	var weather_options: Array = WEATHER_BY_SEASON[season_index]
 	weather_index = (weather_index + 1) % weather_options.size()
@@ -1833,6 +1949,11 @@ func _advance_season_and_weather() -> void:
 		season_progress = 0
 		weather_index = 0
 		current_weather = str(WEATHER_BY_SEASON[season_index][0])
+	if season_index != previous_season:
+		if season_index == 0:
+			_start_city_festival("nowruz")
+		elif season_index == 2:
+			_start_city_festival("mehrgan")
 	_apply_seasonal_visuals()
 	_update_ambient_city_behaviors()
 	_update_hud()
@@ -1968,6 +2089,10 @@ func _process(delta: float) -> void:
 		if social_interaction_clock >= 2.5:
 			social_interaction_clock = 0.0
 			_try_city_social_interaction()
+		if festival_time_remaining > 0.0:
+			festival_time_remaining = maxf(0.0, festival_time_remaining - delta)
+			if festival_time_remaining == 0.0 and not festival_id.is_empty():
+				_end_city_festival()
 		day_night_elapsed += delta
 		if day_night_elapsed >= 0.35:
 			day_night_elapsed = 0.0
@@ -2366,6 +2491,7 @@ func _resolve_empire_event(choose_a: bool) -> void:
 				food -= 20
 				p["satisfaction"] = mini(100, int(p.get("satisfaction", 50)) + 10)
 				p["unrest"] = maxi(0, int(p.get("unrest", 0)) - 8)
+				_start_city_festival("harvest")
 			else:
 				treasury += 8
 	p["stability"] = clampi(int(p.get("satisfaction", 50)) - int(p.get("unrest", 0)) / 4, 0, 100)
@@ -2399,6 +2525,9 @@ func _save_game(show_message: bool = true) -> void:
 	save.set_value("city", "ambient_harvests", ambient_harvests)
 	save.set_value("city", "ambient_patrol_rounds", ambient_patrol_rounds)
 	save.set_value("city", "social_interaction_count", social_interaction_count)
+	save.set_value("city", "festival_id", festival_id)
+	save.set_value("city", "festival_time_remaining", festival_time_remaining)
+	save.set_value("city", "festival_count", festival_count)
 	save.set_value("climate", "season_index", season_index)
 	save.set_value("climate", "season_progress", season_progress)
 	save.set_value("climate", "weather_index", weather_index)
@@ -2448,6 +2577,10 @@ func _load_game() -> void:
 	ambient_harvests = int(save.get_value("city", "ambient_harvests", ambient_harvests))
 	ambient_patrol_rounds = int(save.get_value("city", "ambient_patrol_rounds", ambient_patrol_rounds))
 	social_interaction_count = int(save.get_value("city", "social_interaction_count", social_interaction_count))
+	festival_id = str(save.get_value("city", "festival_id", festival_id))
+	if not FESTIVAL_NAMES.has(festival_id): festival_id = ""
+	festival_time_remaining = maxf(0.0, float(save.get_value("city", "festival_time_remaining", festival_time_remaining)))
+	festival_count = int(save.get_value("city", "festival_count", festival_count))
 	season_index = clampi(int(save.get_value("climate", "season_index", season_index)), 0, SEASON_NAMES.size() - 1)
 	season_progress = clampi(int(save.get_value("climate", "season_progress", season_progress)), 0, 3)
 	weather_index = maxi(0, int(save.get_value("climate", "weather_index", weather_index)))
@@ -2484,6 +2617,8 @@ func _load_game() -> void:
 	_refresh_governance_panel()
 	_refresh_empire_event_panel()
 	_apply_seasonal_visuals()
+	_clear_city_festival_visuals()
+	_restore_city_festival_visuals()
 	var positions: Array = save.get_value("army", "player_positions", [])
 	for i in range(mini(positions.size(), units.size())):
 		if positions[i] is Vector3:

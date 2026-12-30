@@ -28,6 +28,7 @@ var patrol_destination := Vector3.ZERO
 var patrol_to_destination := true
 var siege_objective_enabled := false
 var siege_objective_position := Vector3.ZERO
+var siege_objective_kind := "convoy"
 var siege_clock := 0.0
 var health_bar: MeshInstance3D
 var health_bar_fill: MeshInstance3D
@@ -169,9 +170,10 @@ func set_selected(value: bool) -> void:
 	selected = value
 	selection_ring.visible = value
 
-func set_siege_objective(point: Vector3) -> void:
+func set_siege_objective(point: Vector3, kind: String = "convoy") -> void:
 	siege_objective_enabled = true
 	siege_objective_position = point
+	siege_objective_kind = kind
 
 func command_move(point: Vector3) -> void:
 	attack_target = null
@@ -244,7 +246,9 @@ func _physics_process(delta: float) -> void:
 				siege_clock += delta
 				if siege_clock >= 2.5:
 					siege_clock = 0.0
-					if get_parent().has_method("damage_convoy"):
+					if siege_objective_kind == "eastern_escort" and get_parent().has_method("damage_eastern_escort"):
+						get_parent().damage_eastern_escort(8)
+					elif get_parent().has_method("damage_convoy"):
 						var convoy_damage := 8
 						if get_parent().has_method("get_convoy_damage"):
 							convoy_damage = get_parent().get_convoy_damage()

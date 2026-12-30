@@ -46,6 +46,8 @@ func _test_historical_timeline() -> void:
 	_expect(str(babylon.get("date_label", "")).contains("۵۳۹"), "Babylon milestone should retain the documented 539 BCE date")
 	_expect(str(death.get("date_label", "")).contains("۵۳۰"), "Cyrus death milestone should use the approximate 530 BCE date")
 	_expect(str(death.get("gameplay", "")).contains("بازسازی داستانی"), "Final dialogue should be labelled as fictionalized reconstruction")
+	var sources: Array = data.get("sources", [])
+	_expect(sources.size() >= 5, "Historical timeline should retain a bibliography of research references")
 	var exclusions: Array = data.get("scope_exclusions", [])
 	var excluded_ids: Array[String] = []
 	for item in exclusions:

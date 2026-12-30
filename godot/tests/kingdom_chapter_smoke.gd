@@ -44,7 +44,8 @@ func _run_smoke_test() -> void:
 	_expect(world.get("battle_defeated") == 1, "Defeating an enemy should advance the battle objective")
 	world.call("_load_game")
 	_expect(world.get("battle_units").size() == 3, "Loading mid-wave should restore only the remaining enemies")
-	for battle_enemy in world.get("battle_units"):
+	var wave_one_units = world.get("battle_units").duplicate()
+	for battle_enemy in wave_one_units:
 		if is_instance_valid(battle_enemy):
 			battle_enemy.apply_damage(10000.0)
 	_expect(world.get("battle_wave") == 2, "Clearing wave one should launch wave two")
@@ -54,12 +55,14 @@ func _run_smoke_test() -> void:
 			battle_enemy.apply_damage(10000.0)
 	world.call("_load_game")
 	_expect(world.get("battle_units").size() == 3, "Loading wave two should preserve its remaining enemy count")
-	for battle_enemy in world.get("battle_units"):
+	var remaining_wave_two_units = world.get("battle_units").duplicate()
+	for battle_enemy in remaining_wave_two_units:
 		if is_instance_valid(battle_enemy):
 			battle_enemy.apply_damage(10000.0)
 	_expect(world.get("battle_wave") == 3, "Clearing wave two should launch the final wave")
 	_expect(world.get("battle_units").size() == 6, "The final wave should contain six enemies")
-	for battle_enemy in world.get("battle_units"):
+	var final_wave_units = world.get("battle_units").duplicate()
+	for battle_enemy in final_wave_units:
 		if is_instance_valid(battle_enemy):
 			battle_enemy.apply_damage(10000.0)
 	_expect(world.get("battle_defeated") == 15, "All three waves should account for fifteen enemies")

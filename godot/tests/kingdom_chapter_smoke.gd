@@ -472,10 +472,10 @@ func _run_smoke_test() -> void:
 		_expect(guard_actor.get("behavior_state") == "working", "Guards should resume patrol after the nearby threat leaves")
 
 	# Dynamic empire control: conquest, defensive secession and persistence.
-	var territory_snapshot: Array = world.get("provinces").duplicate(true)
-	var diplomacy_snapshot: Array = world.get("diplomacy").duplicate(true)
 	world.set("active_campaign_war", {})
 	world.call("_ensure_governance_data")
+	var territory_snapshot: Array = world.get("provinces").duplicate(true)
+	var diplomacy_snapshot: Array = world.get("diplomacy").duplicate(true)
 	_expect(world.get("provinces")[0].get("ownership") == "cyrus", "Media should begin under Cyrus's control in the kingship chapter")
 	_expect(world.get("provinces")[1].get("ownership") == "independent", "Lydia should begin as an independent neighboring power")
 	_expect(world.get("provinces")[2].get("ownership") == "independent", "Babylon should begin as an independent neighboring power")

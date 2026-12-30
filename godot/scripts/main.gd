@@ -45,6 +45,12 @@ var current_weather := "clear"
 var seasonal_light: DirectionalLight3D
 var kingdom_ground_material: StandardMaterial3D
 var seasonal_crop_materials: Array[StandardMaterial3D] = []
+var weather_particles: GPUParticles3D
+var weather_process_material: ParticleProcessMaterial
+var rain_particle_material: StandardMaterial3D
+var snow_particle_material: StandardMaterial3D
+var rain_particle_mesh: QuadMesh
+var snow_particle_mesh: QuadMesh
 const SEASON_NAMES: Array[String] = ["بهار", "تابستان", "پاییز", "زمستان"]
 const WEATHER_NAMES: Dictionary = {"clear":"آفتابی", "rain":"بارانی", "storm":"طوفانی", "snow":"برفی", "drought":"خشک"}
 const WEATHER_BY_SEASON: Array = [["clear", "rain"], ["clear", "drought"], ["clear", "rain", "storm"], ["clear", "snow"]]
@@ -104,6 +110,7 @@ func _ready() -> void:
 	player_buildings_root.name = "PlayerBuiltStructures"
 	add_child(player_buildings_root)
 	_build_camera()
+	_build_weather_particles()
 	_build_hud()
 	_spawn_initial_units()
 	_spawn_enemy_patrol()
@@ -1550,6 +1557,89 @@ func _apply_seasonal_visuals() -> void:
 	if seasonal_light != null and is_instance_valid(seasonal_light):
 		seasonal_light.light_color = light_tints[season] * weather_tint
 		seasonal_light.light_energy = energy_values[season] * (0.82 if current_weather == "storm" else (0.9 if current_weather == "rain" else 1.0))
+	_configure_precipitation()
+
+func _build_weather_particles() -> void:
+	if campaign_chapter < 3:
+		return
+	weather_particles = GPUParticles3D.new()
+	weather_particles.name = "SeasonalPrecipitation"
+	weather_particles.amount = 360
+	weather_particles.lifetime = 2.2
+	weather_particles.preprocess = 1.0
+	weather_particles.local_coords = true
+	weather_particles.emitting = false
+	weather_particles.visibility_aabb = AABB(Vector3(-90, -35, -90), Vector3(180, 70, 180))
+	weather_process_material = ParticleProcessMaterial.new()
+	weather_process_material.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	weather_process_material.emission_box_extents = Vector3(82, 1, 72)
+	weather_process_material.direction = Vector3(0.08, -1.0, 0.02)
+	weather_process_material.spread = 4.0
+	weather_process_material.gravity = Vector3(0, -1.5, 0)
+	weather_process_material.initial_velocity_min = 18.0
+	weather_process_material.initial_velocity_max = 25.0
+	weather_process_material.scale_min = 0.8
+	weather_process_material.scale_max = 1.15
+	weather_particles.process_material = weather_process_material
+
+	rain_particle_mesh = QuadMesh.new()
+	rain_particle_mesh.size = Vector2(0.045, 0.72)
+	rain_particle_material = StandardMaterial3D.new()
+	rain_particle_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	rain_particle_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	rain_particle_material.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	rain_particle_material.albedo_color = Color(0.62, 0.78, 0.9, 0.72)
+	rain_particle_mesh.material = rain_particle_material
+
+	snow_particle_mesh = QuadMesh.new()
+	snow_particle_mesh.size = Vector2(0.16, 0.16)
+	snow_particle_material = StandardMaterial3D.new()
+	snow_particle_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	snow_particle_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	snow_particle_material.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	snow_particle_material.albedo_color = Color(0.92, 0.96, 1.0, 0.9)
+	snow_particle_mesh.material = snow_particle_material
+	add_child(weather_particles)
+	_configure_precipitation()
+
+func _configure_precipitation() -> void:
+	if weather_particles == null or not is_instance_valid(weather_particles):
+		return
+	if camera != null and is_instance_valid(camera):
+		weather_particles.position = camera.position + Vector3(0, 20, 0)
+	match current_weather:
+		"rain":
+			weather_particles.amount = 300
+			weather_particles.lifetime = 2.2
+			weather_process_material.direction = Vector3(0.08, -1.0, 0.02)
+			weather_process_material.spread = 4.0
+			weather_process_material.gravity = Vector3(0, -1.5, 0)
+			weather_process_material.initial_velocity_min = 18.0
+			weather_process_material.initial_velocity_max = 25.0
+			weather_particles.draw_pass_1 = rain_particle_mesh
+			weather_particles.emitting = true
+		"storm":
+			weather_particles.amount = 460
+			weather_particles.lifetime = 1.8
+			weather_process_material.direction = Vector3(0.32, -1.0, 0.04)
+			weather_process_material.spread = 8.0
+			weather_process_material.gravity = Vector3(0, -2.0, 0)
+			weather_process_material.initial_velocity_min = 25.0
+			weather_process_material.initial_velocity_max = 34.0
+			weather_particles.draw_pass_1 = rain_particle_mesh
+			weather_particles.emitting = true
+		"snow":
+			weather_particles.amount = 190
+			weather_particles.lifetime = 5.5
+			weather_process_material.direction = Vector3(0.12, -1.0, 0.03)
+			weather_process_material.spread = 24.0
+			weather_process_material.gravity = Vector3(0, -1.4, 0)
+			weather_process_material.initial_velocity_min = 1.4
+			weather_process_material.initial_velocity_max = 3.2
+			weather_particles.draw_pass_1 = snow_particle_mesh
+			weather_particles.emitting = true
+		_:
+			weather_particles.emitting = false
 
 func _process(delta: float) -> void:
 	if campaign_chapter >= 3:
@@ -1578,6 +1668,8 @@ func _process(delta: float) -> void:
 	for i in range(selected_units.size() - 1, -1, -1):
 		if not is_instance_valid(selected_units[i]):
 			selected_units.remove_at(i)
+	if weather_particles != null and is_instance_valid(weather_particles) and camera != null:
+		weather_particles.position = camera.position + Vector3(0, 20, 0)
 	var move := Vector3(touch_pan.x, 0, touch_pan.y)
 	if Input.is_key_pressed(KEY_W): move.z -= 1
 	if Input.is_key_pressed(KEY_S): move.z += 1

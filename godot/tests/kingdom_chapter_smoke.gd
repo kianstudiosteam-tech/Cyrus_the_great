@@ -372,6 +372,17 @@ func _run_smoke_test() -> void:
 	_expect(world.get("social_interaction_count") == social_before + 1, "A nearby citizen and named NPC should trigger a social interaction")
 	_expect(not str(social_actor.get("social_dialogue_text")).is_empty(), "The ambient citizen should receive a dialogue bubble")
 	_expect(not str(social_npc.get("social_dialogue_text")).is_empty(), "The named NPC should receive a reply bubble")
+	var food_before_social := int(world.get("food"))
+	world.set("food", 10)
+	_expect(world.call("_city_social_lines", "farmer", "کشاورز دشت")[0].contains("آذوقه"), "Citizen dialogue should reflect low food reserves")
+	world.set("food", food_before_social)
+	var province_before_social: Dictionary = world.get("provinces")[0].duplicate(true)
+	var concerned_province: Dictionary = world.get("provinces")[0]
+	concerned_province["satisfaction"] = 30
+	concerned_province["unrest"] = 70
+	world.get("provinces")[0] = concerned_province
+	_expect(world.call("_city_social_lines", "guard", "نمایندهٔ آبادی‌ها")[0].contains("نگرانی"), "Citizen dialogue should reflect low satisfaction and unrest")
+	world.get("provinces")[0] = province_before_social
 	world.call("_save_game", false)
 	world.set("social_interaction_count", 0)
 	world.call("_load_game")

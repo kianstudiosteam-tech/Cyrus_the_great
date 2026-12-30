@@ -806,7 +806,7 @@ func _diplomacy_pact(index: int) -> void:
 	food -= 35
 	state["pact"] = true
 	diplomacy[index] = state
-	_apply_diplomacy_change(index, 15, 10, 0)
+	_apply_diplomacy_change(index, 17, 10, 0)
 	message_label.text = "پیمان عدم تعرض با %s پذیرفته شد." % state.get("name", "آن دربار")
 
 func _diplomacy_alliance(index: int) -> void:

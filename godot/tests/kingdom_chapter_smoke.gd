@@ -115,6 +115,39 @@ func _run_smoke_test() -> void:
 	_expect(world.get("wood") == wood_before + 10, "Market should generate wood each economy cycle")
 	_expect(world.get("population") == 121, "Population should grow when food is available")
 
+	world.call("_ensure_governance_data")
+	_expect(world.get("governance_panel") != null, "Governance panel should be created")
+	var governance_before: Dictionary = world.get("provinces")[0].duplicate(true)
+	world.call("_appoint_governor", 0)
+	_expect(world.get("provinces")[0]["governor"] != governance_before["governor"], "Governor appointment should rotate the official")
+	world.call("_change_tax", 0, 5)
+	_expect(world.get("provinces")[0]["tax_rate"] == 15, "Tax policy should change in five-point steps")
+	world.set("treasury", 0)
+	world.set("governance_cycle", 0)
+	world.call("_governance_tick")
+	_expect(world.get("treasury") >= 7, "Territorial taxes should add income to the treasury")
+	var petition_province: Dictionary = world.get("provinces")[0]
+	petition_province["petition_pending"] = true
+	petition_province["petition_kind"] = "food"
+	world.get("provinces")[0] = petition_province
+	world.set("food", 100)
+	var satisfaction_before: int = int(world.get("provinces")[0]["satisfaction"])
+	world.call("_answer_petition", 0, true)
+	_expect(world.get("food") == 75, "Accepting a food petition should spend twenty-five provisions")
+	_expect(world.get("provinces")[0]["satisfaction"] > satisfaction_before, "Accepting a petition should improve satisfaction")
+	petition_province = world.get("provinces")[0]
+	petition_province["petition_pending"] = true
+	petition_province["petition_kind"] = "roads"
+	world.get("provinces")[0] = petition_province
+	var unrest_before: int = int(world.get("provinces")[0]["unrest"])
+	world.call("_answer_petition", 0, false)
+	_expect(world.get("provinces")[0]["unrest"] > unrest_before, "Rejecting a petition should increase unrest")
+	world.call("_save_game", false)
+	var treasury_saved: int = world.get("treasury")
+	world.set("treasury", 0)
+	world.call("_load_game")
+	_expect(world.get("treasury") == treasury_saved, "Treasury should persist after loading")
+	_expect(world.get("provinces")[0].has("governor"), "Governor assignments should persist after loading")
 	var test_unit = load("res://scripts/unit.gd").new()
 	world.add_child(test_unit)
 	await process_frame

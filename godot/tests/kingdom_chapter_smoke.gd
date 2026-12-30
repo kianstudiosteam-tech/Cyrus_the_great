@@ -68,6 +68,13 @@ func _run_smoke_test() -> void:
 	_expect(world.get("battle_defeated") == 15, "All three waves should account for fifteen enemies")
 	_expect(world.get("mission_step") == 4, "Defeating all waves should complete the battle objective")
 	_expect(world.get("battle_active") == false, "The battle should end after all waves are defeated")
+	_expect(world.get("mission_step") == 4, "A surviving convoy should complete the defensive objective")
+	world.set("battle_active", true)
+	world.set("convoy_active", true)
+	world.set("convoy_health", 8)
+	world.call("damage_convoy", 8)
+	_expect(world.get("mission_step") == 5, "A destroyed convoy should fail the defensive objective")
+	_expect(world.get("battle_active") == false, "Convoy loss should stop the battle")
 
 	var wood_before: int = world.get("wood")
 	world.set("markets_built", 1)

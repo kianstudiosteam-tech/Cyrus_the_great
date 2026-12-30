@@ -1305,7 +1305,7 @@ func _build_hud() -> void:
 	warfare_title.add_theme_font_size_override("font_size", 22)
 	warfare_box.add_child(warfare_title)
 	var warfare_note := Label.new()
-	warfare_note.text = "ماد در آغاز این فصل زیر فرمان کوروش است؛ لیدیه و بابل مستقل‌اند. نبردها در این مرحله با قدرت ارتش و تدارکات به‌صورت راهبردی محاسبه می‌شوند؛ نتیجه‌ها سناریوی بازی‌اند، نه پیش‌بینی تاریخی."
+	warfare_note.text = "ماد در آغاز این فصل زیر فرمان کوروش است؛ لیدیه و بابل مستقل‌اند. نقشهٔ زیر شماتیک است و مرز جغرافیایی دقیق را نشان نمی‌دهد. نبردها فعلاً با قدرت ارتش و تدارکات به‌صورت راهبردی محاسبه می‌شوند؛ نتیجه‌ها سناریوی بازی‌اند، نه پیش‌بینی تاریخی."
 	warfare_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	warfare_box.add_child(warfare_note)
 	warfare_list = VBoxContainer.new()
@@ -1530,6 +1530,23 @@ func _refresh_warfare_panel() -> void:
 		return
 	for child in warfare_list.get_children():
 		child.queue_free()
+	var schematic_map := HBoxContainer.new()
+	schematic_map.add_theme_constant_override("separation", 8)
+	for map_province in provinces:
+		var map_tile := PanelContainer.new()
+		map_tile.custom_minimum_size = Vector2(170, 58)
+		var tile_style := StyleBoxFlat.new()
+		var tile_owned := str(map_province.get("ownership", "cyrus")) == "cyrus"
+		tile_style.bg_color = Color("#315b43") if tile_owned else Color("#8a5d35")
+		tile_style.set_corner_radius_all(6)
+		map_tile.add_theme_stylebox_override("panel", tile_style)
+		var tile_label := Label.new()
+		tile_label.text = "%s\\n%s" % [map_province.get("name", "قلمرو"), "تحت فرمان" if tile_owned else "مستقل"]
+		tile_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		tile_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		map_tile.add_child(tile_label)
+		schematic_map.add_child(map_tile)
+	warfare_list.add_child(schematic_map)
 	for i in range(provinces.size()):
 		var p: Dictionary = provinces[i]
 		var territory_name := str(p.get("name", "قلمرو"))

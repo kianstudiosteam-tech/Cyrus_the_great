@@ -23,6 +23,12 @@ var festival_id := ""
 var festival_time_remaining := 0.0
 var festival_count := 0
 var festival_root: Node3D
+var festival_procession: Array[Dictionary] = []
+var festival_banner_nodes: Array[MeshInstance3D] = []
+var festival_lights: Array[OmniLight3D] = []
+var festival_crowd_bodies: Array[MeshInstance3D] = []
+var festival_animation_clock := 0.0
+const FESTIVAL_PROCESSION_ROUTE: Array[Vector3] = [Vector3(-6, 0, 17), Vector3(-3, 0, 10), Vector3(4, 0, 8), Vector3(13, 0, 10), Vector3(21, 0, 17), Vector3(17, 0, 26), Vector3(8, 0, 29), Vector3(-1, 0, 25)]
 const FESTIVAL_NAMES: Dictionary = {"nowruz":"نوروز", "mehrgan":"مهرگان", "harvest":"جشن برداشت محصول"}
 const FESTIVAL_NOTES: Dictionary = {
 	"nowruz":"بازآفرینی بازی؛ پیوند آیین نوروز با دربار هخامنشی در پژوهش‌ها محل بحث است.",
@@ -804,7 +810,8 @@ func _build_city_festival_visuals() -> void:
 		_festival_add_mesh(pole, pole_positions[i] + Vector3(0, 2.1, 0), Color("#71502f"))
 		var banner := BoxMesh.new()
 		banner.size = Vector3(1.55, 1.05, 0.12)
-		_festival_add_mesh(banner, pole_positions[i] + Vector3(0.82, 3.25, 0), banner_colors[i])
+		var banner_instance := _festival_add_mesh(banner, pole_positions[i] + Vector3(0.82, 3.25, 0), banner_colors[i])
+		festival_banner_nodes.append(banner_instance)
 	for stand_position in [Vector3(0, 0.7, 12), Vector3(16, 0.7, 12), Vector3(0, 0.7, 25)]:
 		var stand := BoxMesh.new()
 		stand.size = Vector3(3.2, 1.35, 1.8)
@@ -820,10 +827,12 @@ func _build_city_festival_visuals() -> void:
 		lamp.omni_range = 8.0
 		lamp.shadow_enabled = false
 		festival_root.add_child(lamp)
+		festival_lights.append(lamp)
 	var crowd_positions: Array[Vector3] = [Vector3(-3, 0, 5), Vector3(4, 0, 4), Vector3(12, 0, 4), Vector3(20, 0, 5), Vector3(-3, 0, 31), Vector3(5, 0, 32), Vector3(14, 0, 32), Vector3(22, 0, 30)]
 	var robe_colors: Array[Color] = [Color("#6e8a75"), Color("#9b6845"), Color("#647b91"), Color("#aa8a4f")]
 	for i in range(crowd_positions.size()):
 		_festival_add_person(crowd_positions[i], robe_colors[i % robe_colors.size()], float(i) * 0.48)
+	_build_festival_procession(robe_colors)
 	var title := Label3D.new()
 	title.text = str(FESTIVAL_NAMES.get(festival_id, "جشن شهر"))
 	title.position = Vector3(8, 6.2, 18)
@@ -854,12 +863,97 @@ func _festival_add_person(at: Vector3, robe_color: Color, turn: float) -> void:
 	var head_mesh := SphereMesh.new()
 	head_mesh.radius = 0.24
 	head_mesh.height = 0.48
-	_festival_add_mesh(head_mesh, at + Vector3(0, 1.62, 0), Color("#bd8c68"))
+	var head := _festival_add_mesh(head_mesh, at + Vector3(0, 1.62, 0), Color("#bd8c68"))
+	festival_crowd_bodies.append(body)
+
+func _build_festival_procession(robe_colors: Array[Color]) -> void:
+	festival_procession.clear()
+	for i in range(6):
+		var person := Node3D.new()
+		person.name = "FestivalProcession_%02d" % (i + 1)
+		festival_root.add_child(person)
+		var body_mesh := CapsuleMesh.new()
+		body_mesh.radius = 0.31
+		body_mesh.height = 1.3
+		var body := MeshInstance3D.new()
+		body.mesh = body_mesh
+		body.position.y = 0.76
+		var body_material := StandardMaterial3D.new()
+		body_material.albedo_color = robe_colors[(i + 1) % robe_colors.size()]
+		body.material_override = body_material
+		person.add_child(body)
+		var head_mesh := SphereMesh.new()
+		head_mesh.radius = 0.23
+		head_mesh.height = 0.46
+		var head := MeshInstance3D.new()
+		head.mesh = head_mesh
+		head.position.y = 1.58
+		var head_material := StandardMaterial3D.new()
+		head_material.albedo_color = Color("#bd8c68")
+		head.material_override = head_material
+		person.add_child(head)
+		if i == 1 or i == 4:
+			var instrument := MeshInstance3D.new()
+			var instrument_mesh := CylinderMesh.new()
+			instrument_mesh.top_radius = 0.24
+			instrument_mesh.bottom_radius = 0.24
+			instrument_mesh.height = 0.18
+			instrument.mesh = instrument_mesh
+			instrument.position = Vector3(0.42, 1.0, 0.18)
+			instrument.rotation_degrees.z = 90
+			var instrument_material := StandardMaterial3D.new()
+			instrument_material.albedo_color = Color("#b78a4b")
+			instrument.material_override = instrument_material
+			person.add_child(instrument)
+		festival_procession.append({"root":person, "body":body, "offset":float(i) / 6.0})
+	_update_festival_animations(0.0)
+
+func _festival_route_position(progress: float) -> Vector3:
+	var wrapped := fposmod(progress, 1.0)
+	var scaled := wrapped * FESTIVAL_PROCESSION_ROUTE.size()
+	var segment := int(floor(scaled))
+	var blend := scaled - float(segment)
+	var start := FESTIVAL_PROCESSION_ROUTE[segment]
+	var finish := FESTIVAL_PROCESSION_ROUTE[(segment + 1) % FESTIVAL_PROCESSION_ROUTE.size()]
+	return start.lerp(finish, blend)
+
+func _update_festival_animations(delta: float) -> void:
+	if festival_root == null or not is_instance_valid(festival_root):
+		return
+	festival_animation_clock += delta
+	for i in range(festival_procession.size()):
+		var entry: Dictionary = festival_procession[i]
+		var person: Node3D = entry["root"]
+		var progress := fposmod(festival_animation_clock * 0.018 + float(entry["offset"]), 1.0)
+		var position := _festival_route_position(progress)
+		var next_position := _festival_route_position(progress + 0.003)
+		person.position = position
+		var direction := next_position - position
+		person.rotation.y = atan2(direction.x, direction.z)
+		var body: MeshInstance3D = entry["body"]
+		body.position.y = 0.76 + sin(festival_animation_clock * 7.0 + float(i)) * 0.055
+	for i in range(festival_banner_nodes.size()):
+		var banner := festival_banner_nodes[i]
+		if is_instance_valid(banner):
+			banner.rotation.z = sin(festival_animation_clock * 1.7 + float(i) * 0.8) * 0.045
+	for i in range(festival_lights.size()):
+		var lamp := festival_lights[i]
+		if is_instance_valid(lamp):
+			lamp.light_energy = 0.62 + (0.13 * sin(festival_animation_clock * 2.2 + float(i)))
+	for i in range(festival_crowd_bodies.size()):
+		var body := festival_crowd_bodies[i]
+		if is_instance_valid(body):
+			body.rotation.z = sin(festival_animation_clock * 1.5 + float(i) * 0.65) * 0.035
 
 func _clear_city_festival_visuals() -> void:
 	if festival_root != null and is_instance_valid(festival_root):
 		festival_root.queue_free()
 	festival_root = null
+	festival_procession.clear()
+	festival_banner_nodes.clear()
+	festival_lights.clear()
+	festival_crowd_bodies.clear()
+	festival_animation_clock = 0.0
 
 func _start_city_festival(kind: String, duration: float = 48.0) -> void:
 	if not FESTIVAL_NAMES.has(kind) or campaign_chapter < 3:
@@ -2090,6 +2184,7 @@ func _process(delta: float) -> void:
 			social_interaction_clock = 0.0
 			_try_city_social_interaction()
 		if festival_time_remaining > 0.0:
+			_update_festival_animations(delta)
 			festival_time_remaining = maxf(0.0, festival_time_remaining - delta)
 			if festival_time_remaining == 0.0 and not festival_id.is_empty():
 				_end_city_festival()

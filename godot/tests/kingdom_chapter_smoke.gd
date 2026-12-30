@@ -262,6 +262,7 @@ func _run_smoke_test() -> void:
 	# Historically inspired seasonal celebrations and persistent festival visuals.
 	world.call("_start_city_festival", "nowruz")
 	_expect(world.get("festival_id") == "nowruz", "The spring celebration should be identified as Nowruz")
+	_expect(world.get("message_label").text.contains("محل بحث"), "Nowruz announcement should disclose historical uncertainty")
 	_expect(world.get("festival_root").get_child_count() >= 25, "Festival plaza should contain banners, stalls, lights and townspeople")
 	var festival_count_before_save: int = world.get("festival_count")
 	world.call("_save_game", false)

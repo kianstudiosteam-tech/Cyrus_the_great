@@ -109,11 +109,14 @@ func show_social_dialogue(text: String) -> void:
 	social_label.text = text
 	social_label.visible = true
 
-func configure_environment(weather: String, market_at: Vector3, shelter_at: Vector3, threats: Array[Vector3]) -> void:
+func configure_environment(weather: String, market_at: Vector3, shelter_at: Vector3, threats: Array) -> void:
 	weather_state = weather
 	market_position = market_at
 	shelter_position = shelter_at
-	threat_positions = threats.duplicate()
+	threat_positions.clear()
+	for threat in threats:
+		if threat is Vector3:
+			threat_positions.append(threat)
 
 func _set_behavior_state(next_state: String) -> void:
 	if behavior_state == next_state:

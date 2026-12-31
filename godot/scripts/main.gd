@@ -2084,8 +2084,8 @@ func _governance_tick() -> void:
 				treasury += maxi(0, base_income - 2)
 				p["satisfaction"] = mini(100, int(p.get("satisfaction", 50)) + 2)
 				p["unrest"] = maxi(0, int(p.get("unrest", 0)) - 2)
-		_:
-			treasury += base_income
+			_:
+				treasury += base_income
 		if tax >= 20:
 			p["satisfaction"] = maxi(0, int(p.get("satisfaction", 50)) - 2)
 			p["unrest"] = mini(100, int(p.get("unrest", 0)) + 3)

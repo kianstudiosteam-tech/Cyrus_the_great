@@ -1,0 +1,35 @@
+name: Godot RTS prototype validation
+
+on:
+  push:
+    branches: [godot-rts-foundation]
+    paths:
+      - "godot/**"
+      - ".github/workflows/godot-prototype.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "godot/**"
+      - ".github/workflows/godot-prototype.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  godot-headless:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Godot 4
+        uses: chickensoft-games/setup-godot@v2
+        with:
+          version: 4.4.1
+          use-dotnet: false
+      - name: Import project and parse scripts
+        run: godot --headless --editor --path godot --quit
+      - name: Launch main scene headlessly
+        run: godot --headless --path godot --quit-after 5
+      - name: Smoke-test kingdom chapter systems
+        run: godot --headless --path godot --script res://tests/kingdom_chapter_smoke.gd

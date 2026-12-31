@@ -350,8 +350,3 @@ export default function Game() {
   );
 }
 
-function DBtn({ l, on }: { l: string; on: (down: boolean) => void }) {
-  return (
-    <button className="glass rounded-lg h-11 text-lg" onPointerDown={() => on(true)} onPointerUp={() => on(false)} onPointerLeave={() => on(false)} onPointerCancel={() => on(false)}>{l}</button>
-  );
-}

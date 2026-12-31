@@ -47,8 +47,11 @@ func _ready() -> void:
 	tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	add_child(tag)
 
-func set_daily_route(points: Array[Vector3], speed: float = 2.0) -> void:
-	daily_route = points.duplicate()
+func set_daily_route(points: Array, speed: float = 2.0) -> void:
+	daily_route.clear()
+	for point in points:
+		if point is Vector3:
+			daily_route.append(point)
 	walk_speed = speed
 	route_index = 0
 	if not daily_route.is_empty():

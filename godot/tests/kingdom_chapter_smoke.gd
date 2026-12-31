@@ -87,6 +87,7 @@ func _test_ending_sequence() -> void:
 
 
 func _test_chapter_five(world: Node) -> void:
+	print("CHAPTER FIVE: metadata and map")
 	var chapter_file := FileAccess.open("res://data/chapter_five.fa.json", FileAccess.READ)
 	_expect(chapter_file != null, "Chapter five historical brief should exist")
 	if chapter_file != null:
@@ -124,6 +125,7 @@ func _test_chapter_five(world: Node) -> void:
 	_expect(world.get("mission_step") == 3, "Building the eastern watchpost should complete chapter five")
 	_expect(world.call("_mission_text").contains("فصل پنجم کامل شد"), "Chapter five completion should be reflected in the mission HUD")
 	_expect(world.get("eastern_caravan") != null, "Chapter five should create a visible trade caravan")
+	print("CHAPTER FIVE: caravan arrival and save/load")
 	world.call("_update_eastern_caravan", 60.0)
 	_expect(world.get("eastern_caravan_arrived") == true, "The trade caravan should reach the eastern waystation after the route is secured")
 	var caravan_wood_before := int(world.get("wood"))
@@ -139,6 +141,7 @@ func _test_chapter_five(world: Node) -> void:
 	world.call("_load_game")
 
 	_expect(world.get("eastern_caravan_received") == true, "Caravan arrival and reward state should persist after loading")
+	print("CHAPTER FIVE: escort start and failure/retry")
 	world.call("_start_eastern_escort_challenge")
 	_expect(world.get("eastern_escort_active") == true, "Welcoming the trade caravan should unlock the eastern passage escort challenge")
 	_expect(world.get("battle_units").size() == 3, "The eastern escort challenge should begin with three raiders")
@@ -152,16 +155,19 @@ func _test_chapter_five(world: Node) -> void:
 	world.call("_load_game")
 	_expect(world.get("eastern_escort_active") == true and world.get("eastern_escort_health") == 92, "An active escort challenge should restore its wagon health")
 	_expect(world.get("battle_units").size() == 3, "Loading the first escort wave should restore its remaining raiders")
+	print("CHAPTER FIVE: clear wave one")
 	var first_escort_wave = world.get("battle_units").duplicate()
 	for raider in first_escort_wave:
 		if is_instance_valid(raider):
 			raider.apply_damage(10000.0)
 	_expect(world.get("eastern_escort_wave") == 2 and world.get("battle_units").size() == 4, "Clearing the first escort wave should launch four raiders")
+	print("CHAPTER FIVE: clear wave two")
 	var second_escort_wave = world.get("battle_units").duplicate()
 	for raider in second_escort_wave:
 		if is_instance_valid(raider):
 			raider.apply_damage(10000.0)
 	_expect(world.get("eastern_escort_wave") == 3 and world.get("battle_units").size() == 5, "Clearing the second escort wave should launch the final five raiders")
+	print("CHAPTER FIVE: clear final wave and verify rewards")
 	var final_escort_wave = world.get("battle_units").duplicate()
 	for raider in final_escort_wave:
 		if is_instance_valid(raider):
@@ -180,7 +186,9 @@ func _test_chapter_five(world: Node) -> void:
 	_expect(world.get("eastern_escort_completed") == true and world.get("eastern_escort_reward_claimed") == true, "Escort victory and reward status should persist after loading")
 
 func _run_smoke_test() -> void:
+	print("SMOKE: historical timeline")
 	_test_historical_timeline()
+	print("SMOKE: ending data")
 	_test_ending_sequence()
 	var world = load("res://scenes/world.tscn").instantiate()
 	world.set("campaign_chapter", 3)
@@ -690,6 +698,7 @@ func _run_smoke_test() -> void:
 	_expect(world.get("warfare_list").get_child_count() >= 4, "The warfare panel should render a schematic three-territory map")
 	world.call("_refresh_province_panel")
 	world.call("_refresh_governance_panel")
+	print("SMOKE: chapter five")
 	_test_chapter_five(world)
 
 	if failed:
